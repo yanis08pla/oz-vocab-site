@@ -7,7 +7,9 @@ test("le défi du jour se joue contre la montre et garde le score", async ({ pag
   await page.getByRole("link", { name: "Relever le défi" }).click();
   await page.waitForURL("/challenge");
   await expectNoOverflow(page);
+  // Le temps n'avance que sur commande : une machine lente ne saute pas de question.
   await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 5000);
   await page.getByRole("button", { name: "C'est parti" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
 
