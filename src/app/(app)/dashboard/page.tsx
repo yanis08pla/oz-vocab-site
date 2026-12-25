@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
+import { ChallengeCard } from "@/modules/challenge/challenge-card";
 import { formatDuration, goalProgress, lastSevenDays, overallLevel } from "@/modules/dashboard/domain";
 import { getDashboard } from "@/modules/dashboard/queries";
 import { SkillScale } from "@/modules/dashboard/skill-scale";
@@ -46,6 +47,7 @@ export default async function DashboardPage() {
             : "Voici où tu en es."}
         </p>
       </header>
+      <ChallengeCard user={account.id} today={stats.today} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Aujourd'hui">
           <TodayGoals goals={goals} />

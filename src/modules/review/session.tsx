@@ -1,11 +1,16 @@
 "use client";
 
+import { Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/cn";
+import { markFinished } from "@/modules/play/finish";
+import { Petals } from "@/modules/play/petals";
+import { SoundToggle } from "@/modules/play/sound-toggle";
+import { playCue } from "@/modules/play/sounds";
 import type { Accent } from "@/modules/vocabulary/domain";
 import { submitReview } from "./actions";
 import { buildSteps, describeInterval, RATINGS, retryStep, type Rating, type ReviewItem } from "./domain";
@@ -27,6 +32,7 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
   const [answered, setAnswered] = useState(session.total - session.items.length);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const outcome = answer?.outcome ?? null;
+  const [streak, setStreak] = useState(0);
   const [saving, setSaving] = useState<Rating | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -51,8 +57,17 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
 
   const step = steps[index];
 
+  const receive = (given: Answer) => {
+    setAnswer(given);
+    if (given.outcome === "open") return;
+    const reached = given.outcome === "wrong" ? 0 : streak + 1;
+    setStreak(reached);
+    playCue(reached === 0 ? "wrong" : "right", reached);
+  };
+
   const advance = (all = steps) => {
     if (index + 1 >= all.length) {
+      markFinished(session.id);
       router.push(`/review/${session.id}`);
       return;
     }
@@ -107,9 +122,12 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
         <span className="tabular-nums">
           {answered} sur {session.total}
         </span>
-        <Link href="/review" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">
-          Continuer plus tard
-        </Link>
+        <div className="flex items-center gap-2">
+          <SoundToggle />
+          <Link href="/review" className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-ink">
+            Continuer plus tard
+          </Link>
+        </div>
       </div>
       <progress
         aria-label="Avancement de la session"
@@ -134,17 +152,28 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
           exercise={step.exercise}
           accent={accent}
           headingRef={heading}
-          onAnswer={setAnswer}
+          onAnswer={receive}
         />
       ) : (
         <div className="space-y-6">
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className={cn("text-xl font-semibold outline-none", outcome === "wrong" ? "text-danger" : "text-primary")}
-          >
-            {VERDICTS[outcome]}
-          </h1>
+          <div className="flex items-center gap-3">
+            {isRight && (
+              <span className="pop relative grid size-12 shrink-0 place-items-center rounded-full bg-accent text-[#10231d]">
+                <Check aria-hidden className="size-7" strokeWidth={3} />
+                <Petals key={index} kind="burst" />
+              </span>
+            )}
+            <div>
+              <h1
+                ref={heading}
+                tabIndex={-1}
+                className={cn("text-xl font-semibold outline-none", outcome === "wrong" ? "text-danger" : "text-primary")}
+              >
+                {VERDICTS[outcome]}
+              </h1>
+              {isRight && streak >= 3 && <p className="font-semibold">{streak} bonnes réponses d&apos;affilée !</p>}
+            </div>
+          </div>
           {answer?.text && outcome !== "right" && (
             <div className="rounded-xl bg-sunken px-4 py-3">
               <p className="text-base text-muted">Ta réponse</p>
