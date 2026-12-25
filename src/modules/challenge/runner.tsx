@@ -36,7 +36,8 @@ export function ChallengeRunner({ user, today, questions }: RunnerProps) {
     <div className="mx-auto max-w-2xl space-y-6">
       <h1 className="text-4xl font-bold tracking-tight">Défi du jour</h1>
       <p className="text-xl">
-        Tu as 2 minutes. Trouve le plus de traductions possible, dans les deux sens.
+        Tu as 2 minutes. Trouve le plus de traductions possible, dans les deux sens. Il n&apos;y a rien à
+        écouter : tu peux jouer sans le son.
       </p>
       {scores && (
         <p className="text-muted">
@@ -48,7 +49,7 @@ export function ChallengeRunner({ user, today, questions }: RunnerProps) {
         <Button onClick={() => setPhase("running")} className="min-h-14 px-8 text-lg">
           C&apos;est parti
         </Button>
-        <SoundToggle />
+        <SoundToggle isLabelled />
       </div>
       <p className="max-w-prose text-muted">
         Le défi est un jeu : il ne change pas tes dates de révision. Tes scores sont gardés sur cet appareil.

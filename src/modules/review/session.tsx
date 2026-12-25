@@ -7,13 +7,14 @@ import { useEffect, useRef, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/cn";
+import { useLimits } from "@/modules/limits/use-limits";
 import { markFinished } from "@/modules/play/finish";
 import { Petals } from "@/modules/play/petals";
 import { SoundToggle } from "@/modules/play/sound-toggle";
 import { playCue } from "@/modules/play/sounds";
 import type { Accent } from "@/modules/vocabulary/domain";
 import { submitReview } from "./actions";
-import { buildSteps, describeInterval, RATINGS, retryStep, type Rating, type ReviewItem } from "./domain";
+import { buildSteps, describeInterval, RATINGS, retryStep, withoutListening, type Rating, type ReviewItem } from "./domain";
 import { ExerciseView, type Answer, type Outcome } from "./exercise";
 import type { ReviewSession } from "./queries";
 import { WordCard } from "./word-card";
@@ -25,7 +26,7 @@ const VERDICTS: Record<Outcome, string> = {
   open: "Compare avec la fiche. L'idée est-elle la même ?",
 };
 
-export function ReviewRunner({ session, accent }: { session: ReviewSession; accent: Accent }) {
+export function ReviewRunner({ session, accent, user }: { session: ReviewSession; accent: Accent; user: string }) {
   const router = useRouter();
   const [steps, setSteps] = useState(() => buildSteps(session.items));
   const [index, setIndex] = useState(0);
@@ -33,6 +34,8 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
   const [answer, setAnswer] = useState<Answer | null>(null);
   const outcome = answer?.outcome ?? null;
   const [streak, setStreak] = useState(0);
+  const { limits, change } = useLimits(user);
+  const isSilent = limits.cannotListen;
   const [saving, setSaving] = useState<Rating | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -50,12 +53,14 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
 
   // Nouvel écran : on remonte en haut et le lecteur d'écran l'annonce.
   useEffect(() => {
-    if (index === 0 && outcome === null) return;
+    if (index === 0 && outcome === null && !isSilent) return;
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
-  }, [index, outcome]);
+  }, [index, outcome, isSilent]);
 
   const step = steps[index];
+  const planned = step.kind === "exercise" ? step.exercise : null;
+  const exercise = planned && isSilent ? withoutListening(planned) : planned;
 
   const receive = (given: Answer) => {
     setAnswer(given);
@@ -76,14 +81,14 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
   };
 
   const rate = async (rating: Rating) => {
-    if (step.kind !== "exercise" || outcome === null) return;
+    if (step.kind !== "exercise" || exercise === null || outcome === null) return;
     setSaving(rating);
     setHasFailed(false);
     const result = await submitReview({
       session: session.id,
       word: step.item.id,
       rating,
-      exercise: step.exercise,
+      exercise,
       correct: outcome === "open" ? null : outcome !== "wrong",
       response_ms: Date.now() - clock.current,
       operation: operation.current,
@@ -95,7 +100,7 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
     }
     clock.current = Date.now();
     setAnswered(answered + 1);
-    const next = rating === "again" && result === "saved" ? [...steps, retryStep(step.item, step.exercise)] : steps;
+    const next = rating === "again" && result === "saved" ? [...steps, retryStep(step.item, exercise)] : steps;
     setSteps(next);
     advance(next);
   };
@@ -146,14 +151,29 @@ export function ReviewRunner({ session, accent }: { session: ReviewSession; acce
           </Button>
         </div>
       ) : outcome === null ? (
-        <ExerciseView
-          key={index}
-          item={step.item}
-          exercise={step.exercise}
-          accent={accent}
-          headingRef={heading}
-          onAnswer={receive}
-        />
+        <div className="space-y-6">
+          <ExerciseView
+            key={`${index}-${exercise}`}
+            item={step.item}
+            exercise={exercise!}
+            accent={accent}
+            headingRef={heading}
+            onAnswer={receive}
+            onCannotListen={() => change({ cannotListen: true })}
+          />
+          {exercise !== planned && (
+            <p className="text-base text-muted">
+              Question posée à l&apos;écrit, car tu ne peux pas écouter.{" "}
+              <button
+                type="button"
+                onClick={() => change({ cannotListen: false })}
+                className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4"
+              >
+                Remettre l&apos;écoute
+              </button>
+            </p>
+          )}
+        </div>
       ) : (
         <div className="space-y-6">
           <div className="flex items-center gap-3">

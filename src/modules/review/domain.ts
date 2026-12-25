@@ -86,6 +86,10 @@ export function exerciseFor(item: ReviewItem): Exercise {
   return rotation[item.repetitions % rotation.length];
 }
 
+/** Sans son, la même question se pose à l'écrit : elle ne compte ni comme fausse ni comme écoutée. */
+export const withoutListening = (exercise: Exercise): Exercise =>
+  exercise === "listen" ? "choose_translation" : exercise;
+
 export type Step =
   | { kind: "discover"; item: ReviewItem }
   /** Une reprise fait travailler un mot oublié sans changer sa prochaine date. */
