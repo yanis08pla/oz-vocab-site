@@ -31,7 +31,20 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${heading.variable} ${body.variable} antialiased`}
     >
-      <body className="min-h-dvh font-sans text-[1.0625rem] leading-relaxed">{children}</body>
+      <body className="min-h-dvh font-sans text-[1.0625rem] leading-relaxed">
+        {process.env.VERCEL_ENV === "preview" && <PreviewNotice />}
+        {children}
+      </body>
     </html>
+  );
+}
+
+/** Sur un aperçu Vercel : la base est la même que celle du site officiel. */
+function PreviewNotice() {
+  return (
+    <p className="bg-accent px-5 py-2 text-center text-base text-[#10231d]">
+      Version d&apos;essai. Ces nouveautés ne sont pas sur le site officiel, mais ton compte et ta progression sont les
+      vrais.
+    </p>
   );
 }

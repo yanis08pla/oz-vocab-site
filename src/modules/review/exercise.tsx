@@ -17,9 +17,10 @@ type ExerciseProps = {
   accent: Accent;
   headingRef: Ref<HTMLHeadingElement>;
   onAnswer: (answer: Answer) => void;
+  onCannotListen: () => void;
 };
 
-export function ExerciseView({ item, exercise, accent, headingRef, onAnswer }: ExerciseProps) {
+export function ExerciseView({ item, exercise, accent, headingRef, onAnswer, onCannotListen }: ExerciseProps) {
   const title = (text: string) => (
     <h1 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-muted outline-none">
       {text}
@@ -46,7 +47,7 @@ export function ExerciseView({ item, exercise, accent, headingRef, onAnswer }: E
     case "listen":
       return (
         <Layout title={title("Écoute, puis choisis le sens.")}>
-          <ListenPrompt text={item.lemma} accent={accent} />
+          <ListenPrompt text={item.lemma} accent={accent} onCannotListen={onCannotListen} />
           <Choices item={item} field="translation" onAnswer={onAnswer} />
         </Layout>
       );
@@ -116,9 +117,10 @@ function Layout({ title, children }: { title: ReactNode; children: ReactNode }) 
   );
 }
 
-function ListenPrompt({ text, accent }: { text: string; accent: Accent }) {
+type ListenPromptProps = { text: string; accent: Accent; onCannotListen: () => void };
+
+function ListenPrompt({ text, accent, onCannotListen }: ListenPromptProps) {
   const { listen, message } = useListen();
-  const [isShown, setIsShown] = useState(false);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -126,17 +128,10 @@ function ListenPrompt({ text, accent }: { text: string; accent: Accent }) {
           <Volume2 aria-hidden className="size-6" />
           Écouter
         </button>
-        {!isShown && (
-          <Button type="button" variant="secondary" onClick={() => setIsShown(true)}>
-            Lire le mot à la place
-          </Button>
-        )}
+        <Button type="button" variant="secondary" onClick={onCannotListen}>
+          Je ne peux pas écouter
+        </Button>
       </div>
-      {isShown && (
-        <p lang="en" className="font-display text-4xl font-bold wrap-break-word">
-          {text}
-        </p>
-      )}
       <p role="status" className="text-base text-muted empty:hidden">
         {message}
       </p>
