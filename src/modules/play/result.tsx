@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { MimosaBranch } from "./mimosa-branch";
@@ -19,11 +19,10 @@ type ResultProps = {
   replayLabel?: string;
   onReplay: () => void;
   back: { href: string; label: string };
-  children?: ReactNode;
 };
 
 /** Fin d'un jeu : le score, une fleur par bonne réponse, et les mots à revoir. */
-export function GameResult({ title, description, right, total, missed, replayLabel = "Rejouer", onReplay, back, children }: ResultProps) {
+export function GameResult({ title, description, right, total, missed, replayLabel = "Rejouer", onReplay, back }: ResultProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -45,16 +44,15 @@ export function GameResult({ title, description, right, total, missed, replayLab
           {back.label}
         </Link>
       </div>
-      {children}
-      {missed.length > 0 && <WordLinks title="Mots à revoir" words={missed} />}
+      {missed.length > 0 && <MissedWords words={missed} />}
     </div>
   );
 }
 
-export function WordLinks({ title, words }: { title: string; words: MissedWord[] }) {
+function MissedWords({ words }: { words: MissedWord[] }) {
   const unique = [...new Map(words.map((word) => [word.word_id, word])).values()];
   return (
-    <Panel title={title}>
+    <Panel title="Mots à revoir">
       <ul className="divide-y divide-line">
         {unique.map(({ word_id, lemma, translation }) => (
           <li key={word_id}>

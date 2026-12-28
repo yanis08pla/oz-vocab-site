@@ -5,59 +5,12 @@ import { Button } from "@/components/ui/button";
 import { ChoiceButton } from "@/components/ui/choice-button";
 import { cn } from "@/lib/cn";
 import { Petals } from "@/modules/play/petals";
-import { GameResult } from "@/modules/play/result";
-import { playCue } from "@/modules/play/sounds";
 import { checkTyped } from "@/modules/review/domain";
 import type { Accent } from "@/modules/vocabulary/domain";
 import { ListenButton } from "@/modules/vocabulary/listen";
-import type { GapRound, GameWord } from "./domain";
-import { BACK, GameFrame } from "./frame";
+import type { GapRound } from "./domain";
 
-type GapGameProps = { rounds: GapRound[]; accent: Accent; onReplay: () => void };
-
-export function GapGame({ rounds, accent, onReplay }: GapGameProps) {
-  const [index, setIndex] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [missed, setMissed] = useState<GameWord[]>([]);
-
-  if (index === rounds.length) {
-    const right = rounds.length - missed.length;
-    return (
-      <GameResult
-        title={right === 0 ? "Partie terminée" : `${right} sur ${rounds.length} !`}
-        description={missed.length === 0 ? "Toutes les phrases sont complètes." : "Les mots ratés valent une nouvelle partie."}
-        right={right}
-        total={rounds.length}
-        missed={missed}
-        replayLabel="D'autres phrases"
-        onReplay={onReplay}
-        back={BACK}
-      />
-    );
-  }
-  const round = rounds[index];
-  return (
-    <GameFrame done={index} total={rounds.length}>
-      <Sentence
-        key={round.word.word_id}
-        round={round}
-        accent={accent}
-        isFirst={index === 0}
-        onAnswer={(isRight) => {
-          playCue(isRight ? "right" : "wrong", streak + 1);
-          setStreak(isRight ? streak + 1 : 0);
-          if (!isRight) setMissed([...missed, round.word]);
-        }}
-        onContinue={() => {
-          if (index + 1 === rounds.length) playCue("finish");
-          setIndex(index + 1);
-        }}
-      />
-    </GameFrame>
-  );
-}
-
-type SentenceProps = {
+type GapSentenceProps = {
   round: GapRound;
   accent: Accent;
   isFirst: boolean;
@@ -66,7 +19,7 @@ type SentenceProps = {
 };
 
 /** Une phrase à compléter, puis sa correction. */
-export function Sentence({ round: { word, gap, choices }, accent, isFirst, onAnswer, onContinue }: SentenceProps) {
+export function GapSentence({ round: { word, gap, choices }, accent, isFirst, onAnswer, onContinue }: GapSentenceProps) {
   /** 0 : aucun indice. 1 : première lettre et longueur. 2 : quatre propositions. */
   const [hint, setHint] = useState(0);
   const [outcome, setOutcome] = useState<ReturnType<typeof checkTyped> | null>(null);

@@ -1,16 +1,5 @@
 import { findGap, type CardWord } from "@/modules/review/domain";
 import { seededRandom, shuffle } from "@/modules/play/random";
-import stories from "./stories.json";
-
-/** « test » : numéro de l'idée dans la version d'essai, à retirer une fois les jeux choisis. */
-export const GAMES = [
-  { test: 1, slug: "guess", title: "Deviner", summary: "Trouve le sens d'un mot nouveau avant de voir sa fiche." },
-  { test: 2, slug: "pairs", title: "Les paires", summary: "Relie chaque mot à sa traduction, le plus vite possible." },
-  { test: 4, slug: "gap", title: "Le mot à trou", summary: "Complète la phrase, avec un indice si tu bloques." },
-  { test: 5, slug: "flash", title: "Vrai ou faux", summary: "La traduction est-elle juste ? Une minute, glisse à droite ou à gauche." },
-  { test: 6, slug: "story", title: "La mini-histoire", summary: "Lis ou écoute un court dialogue, puis réponds aux questions." },
-] as const;
-export type GameSlug = (typeof GAMES)[number]["slug"];
 
 export type GameWord = CardWord & {
   isFollowed: boolean;
@@ -55,18 +44,9 @@ const guessRound = (word: GameWord, words: readonly GameWord[], random: () => nu
   choices: shuffle([word, ...pickOthers(word, words, 3, random)], random).map(({ translation }) => translation),
 });
 
-/** Des mots encore jamais appris, dans l'ordre d'apprentissage. */
-export function buildGuess(words: readonly GameWord[], seed: string, count = 8): GuessRound[] {
-  const random = seededRandom(seed);
-  const fresh = words.filter((word) => !word.isFollowed && isVivid(word)).slice(0, count * 3);
-  return shuffle(fresh.length >= count ? fresh : words, random)
-    .slice(0, count)
-    .map((word) => guessRound(word, words, random));
-}
-
 export type PairBoard = { words: GameWord[]; right: GameWord[] };
 
-export function buildPairs(pool: readonly GameWord[], seed: string, boards = 3, size = 5): PairBoard[] {
+export function buildPairs(pool: readonly GameWord[], seed: string, boards: number, size = 5): PairBoard[] {
   const random = seededRandom(seed);
   const left = shuffle(pool, random);
   return Array.from({ length: boards }, () => {
@@ -82,7 +62,7 @@ export function buildPairs(pool: readonly GameWord[], seed: string, boards = 3, 
 export type GapRound = { word: GameWord; gap: NonNullable<ReturnType<typeof findGap>>; choices: string[] };
 
 /** Les phrases viennent de « pool », les mauvaises réponses de « words ». */
-export function buildGaps(pool: readonly GameWord[], words: readonly GameWord[], seed: string, count = 8): GapRound[] {
+export function buildGaps(pool: readonly GameWord[], words: readonly GameWord[], seed: string, count: number): GapRound[] {
   const random = seededRandom(seed);
   return shuffle(pool, random)
     .flatMap((word) => {
@@ -129,47 +109,3 @@ export function buildLesson(words: readonly GameWord[], seed: string): LessonSte
     random,
   );
 }
-
-export type FlashRound = { word: GameWord; shown: string; isTrue: boolean };
-
-export function buildFlash(pool: readonly GameWord[], seed: string, count = 90): FlashRound[] {
-  const random = seededRandom(seed);
-  const rounds: FlashRound[] = [];
-  while (pool.length > 0 && rounds.length < count) {
-    for (const word of shuffle(pool, random)) {
-      const [other] = pickOthers(word, pool, 1, random);
-      const isTrue = !other || random() < 0.5;
-      rounds.push({ word, shown: isTrue ? word.translation : other.translation, isTrue });
-    }
-  }
-  return rounds.slice(0, count);
-}
-
-type Line = { who: string; en: string; fr: string };
-type StoryQuestion = { ask: string; right: string; answers: string[] };
-export type Story = { slug: string; title: string; steps: Array<Line | StoryQuestion>; words: GameWord[] };
-
-/** Les mini-histoires, en commençant par celles qui réemploient le plus de mots appris. */
-export function buildStories(words: readonly GameWord[], seed: string): Story[] {
-  const random = seededRandom(seed);
-  return stories
-    .map(({ slug, title, steps }) => {
-      const text = steps.map(({ en }) => en ?? "").join(" ").toLowerCase();
-      const spoken = new Set(text.match(/[a-z']+/g));
-      const used = words.filter(
-        (word) => isVivid(word) && spoken.has(word.lemma.toLowerCase()),
-      );
-      return {
-        slug,
-        title,
-        words: [...new Map(used.map((word) => [word.lemma, word])).values()],
-        steps: steps.map((step): Line | StoryQuestion =>
-          step.ask !== undefined
-            ? { ask: step.ask, right: step.answers[0], answers: shuffle(step.answers, random) }
-            : { who: step.who, en: step.en, fr: step.fr },
-        ),
-      };
-    })
-    .sort((a, b) => countFollowed(b) - countFollowed(a));
-}
-const countFollowed = ({ words }: Pick<Story, "words">) => words.filter(({ isFollowed }) => isFollowed).length;

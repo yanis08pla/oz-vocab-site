@@ -8,7 +8,7 @@ const go = (page: Page) => page.getByRole("button", { name: "Continuer", exact: 
 async function playLesson(page: Page) {
   const kinds: string[] = [];
   for (let step = 0; step < 12; step++) {
-    const progress = page.getByRole("progressbar", { name: "Avancement du jeu" });
+    const progress = page.getByRole("progressbar", { name: "Avancement de la leçon" });
     await expect(title(page)).toHaveText(/Que veut dire|Complète la phrase|Relie chaque mot|Leçon terminée/);
     const heading = (await title(page).textContent())!;
     if (heading.startsWith("Leçon terminée")) break;

@@ -6,8 +6,8 @@ import { GameResult, type MissedWord } from "@/modules/play/result";
 import { playCue } from "@/modules/play/sounds";
 import type { Accent } from "@/modules/vocabulary/domain";
 import type { LessonStep } from "./domain";
-import { GameFrame } from "./frame";
-import { Sentence } from "./gap-game";
+import { LessonFrame } from "./frame";
+import { GapSentence } from "./gap-sentence";
 import { GuessWord } from "./guess-word";
 import { PairsBoard } from "./pairs-board";
 
@@ -54,7 +54,7 @@ export function Lesson({ steps, accent }: { steps: LessonStep[]; accent: Accent 
   };
   const step = steps[index];
   return (
-    <GameFrame done={index} total={steps.length} exit={BACK.href}>
+    <LessonFrame done={index} total={steps.length} exit={BACK.href}>
       {step.kind === "guess" ? (
         <GuessWord
           key={index}
@@ -67,7 +67,7 @@ export function Lesson({ steps, accent }: { steps: LessonStep[]; accent: Accent 
           onContinue={advance}
         />
       ) : step.kind === "gap" ? (
-        <Sentence
+        <GapSentence
           key={index}
           round={step}
           accent={accent}
@@ -89,6 +89,6 @@ export function Lesson({ steps, accent }: { steps: LessonStep[]; accent: Accent 
           }}
         />
       )}
-    </GameFrame>
+    </LessonFrame>
   );
 }

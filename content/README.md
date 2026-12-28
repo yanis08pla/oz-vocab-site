@@ -75,11 +75,6 @@ une réponse écrite, ou remplacer `q:` par `order: phrase` pour des mots à rem
 ce cas, `ok:` donne les autres ordres acceptés. Les formes contractées et complètes sont ajoutées
 automatiquement. Les exercices sur les verbes irréguliers viennent de `irregular-verbs.tsv`.
 
-## Une mini-histoire
-
-Dans `src/modules/games/stories.json` : une suite de répliques (`who`, `en`, `fr`) et de questions de
-compréhension (`ask`, `answers`, la bonne réponse en premier). Employer surtout des mots du catalogue.
-
 ## Les enregistrements
 
 `npm run content:build` liste dans `recordings.json` chaque texte que l'application fait écouter. Après

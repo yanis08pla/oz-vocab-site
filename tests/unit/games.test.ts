@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFlash, buildGaps, buildGuess, buildLesson, buildPairs, buildStories, selectPool } from "@/modules/games/domain";
+import { buildGaps, buildLesson, buildPairs, selectPool } from "@/modules/games/domain";
 import { word } from "./game-words";
 
 const words = Array.from({ length: 60 }, (_, place) => word(place, { isFollowed: place < 5 }));
@@ -14,26 +14,9 @@ describe("les mots d'une partie", () => {
   });
 });
 
-describe("deviner", () => {
-  it("propose des mots pas encore appris, avec quatre sens différents dont le bon", () => {
-    const rounds = buildGuess(words, "a");
-    expect(rounds).toHaveLength(8);
-    for (const { word: item, choices } of rounds) {
-      expect(item.isFollowed).toBe(false);
-      expect(new Set(choices).size).toBe(4);
-      expect(choices).toContain(item.translation);
-    }
-  });
-
-  it("change d'une partie à l'autre", () => {
-    expect(buildGuess(words, "a")).toEqual(buildGuess(words, "a"));
-    expect(buildGuess(words, "a")).not.toEqual(buildGuess(words, "b"));
-  });
-});
-
 describe("les paires", () => {
   it("n'utilisent un mot qu'une fois et gardent les mêmes mots des deux côtés", () => {
-    const boards = buildPairs(words, "a");
+    const boards = buildPairs(words, "a", 3);
     expect(boards).toHaveLength(3);
     const all = boards.flatMap((board) => board.words.map(({ lemma }) => lemma));
     expect(new Set(all).size).toBe(15);
@@ -88,39 +71,5 @@ describe("une leçon d'exercices", () => {
   it("reste possible avec un seul mot, et vide sans mot", () => {
     expect(buildLesson(learned(1), "a").map(({ kind }) => kind).toSorted()).toEqual(["gap", "guess"]);
     expect(buildLesson(words, "a")).toEqual([]);
-  });
-});
-
-describe("vrai ou faux", () => {
-  it("dit vrai seulement quand la traduction est la bonne", () => {
-    const rounds = buildFlash([like, love, ...words.slice(0, 10)], "a");
-    expect(rounds).toHaveLength(90);
-    for (const { word: item, shown, isTrue } of rounds) expect(shown === item.translation).toBe(isTrue);
-    expect(rounds.some(({ word: item, shown }) => item === love && shown === "aimer")).toBe(false);
-    expect(new Set(rounds.map(({ isTrue }) => isTrue)).size).toBe(2);
-  });
-
-  it("s'arrête sans mot", () => expect(buildFlash([], "a")).toEqual([]));
-});
-
-describe("les mini-histoires", () => {
-  const stories = buildStories([word(1, { lemma: "phone", isFollowed: true }), word(2, { lemma: "house" })], "a");
-
-  it("ont des répliques traduites et trois questions, dont la réponse est proposée une fois", () => {
-    expect(stories).toHaveLength(4);
-    for (const { steps } of stories) {
-      const questions = steps.flatMap((step) => ("ask" in step ? [step] : []));
-      expect(questions).toHaveLength(3);
-      for (const { right, answers } of questions) {
-        expect(new Set(answers).size).toBe(3);
-        expect(answers).toContain(right);
-      }
-      for (const step of steps) if ("who" in step) expect(step.en && step.fr && step.who).toBeTruthy();
-    }
-  });
-
-  it("commencent par celle qui réemploie les mots appris", () => {
-    expect(stories[0].slug).toBe("lost-phone");
-    expect(stories[0].words.map(({ lemma }) => lemma)).toEqual(["phone"]);
   });
 });
