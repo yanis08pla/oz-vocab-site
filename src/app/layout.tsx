@@ -39,12 +39,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   );
 }
 
-/** Sur un aperçu Vercel : la base est la même que celle du site officiel. */
+/** Sur un aperçu Vercel. */
 function PreviewNotice() {
   return (
     <p className="bg-accent px-5 py-2 text-center text-base text-[#10231d]">
-      Version d&apos;essai. Ces nouveautés ne sont pas sur le site officiel, mais ton compte et ta progression sont les
-      vrais.
+      Version d&apos;essai : ces nouveautés ne sont pas sur le site officiel.
     </p>
   );
 }

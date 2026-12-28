@@ -6,11 +6,11 @@ import { SoundToggle } from "@/modules/play/sound-toggle";
 export const BACK = { href: "/review/games", label: "Retour aux jeux" };
 
 /** Avancement d'un jeu sans chrono. */
-export function GameFrame({ done, total, children }: { done: number; total: number; children: ReactNode }) {
+export function GameFrame({ done, total, exit = BACK.href, children }: { done: number; total: number; exit?: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="flex items-center justify-between gap-4">
-        <BackLink href={BACK.href}>Quitter</BackLink>
+        <BackLink href={exit}>Quitter</BackLink>
         <SoundToggle />
       </div>
       <progress

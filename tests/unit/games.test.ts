@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFlash, buildGaps, buildGuess, buildPairs, buildStories, selectPool } from "@/modules/games/domain";
+import { buildFlash, buildGaps, buildGuess, buildLesson, buildPairs, buildStories, selectPool } from "@/modules/games/domain";
 import { word } from "./game-words";
 
 const words = Array.from({ length: 60 }, (_, place) => word(place, { isFollowed: place < 5 }));
@@ -51,13 +51,43 @@ describe("les paires", () => {
 
 describe("le mot à trou", () => {
   it("écarte les mots sans phrase et propose la bonne réponse", () => {
-    const rounds = buildGaps([word(200, { examples: [] }), ...words], "a", 61);
+    const rounds = buildGaps([word(200, { examples: [] }), ...words], words, "a", 61);
     expect(rounds).toHaveLength(60);
     for (const { word: item, gap, choices } of rounds) {
       expect(gap.word).toBe(item.lemma);
       expect(choices).toContain(item.lemma);
       expect(choices).toHaveLength(4);
     }
+  });
+});
+
+describe("une leçon d'exercices", () => {
+  const learned = (count: number) =>
+    words.map((item, place) => ({
+      ...item,
+      reviewedAt: place < count ? new Date(Date.UTC(2026, 11, 28) - place * 86_400_000).toISOString() : null,
+    }));
+  const recent = ["word0", "word1", "word2", "word3", "word4", "word5", "word6", "word7", "word8", "word9"];
+
+  it("mélange les trois exercices, dans un ordre qui change", () => {
+    const orders = Array.from({ length: 10 }, (_, seed) => buildLesson(learned(30), String(seed)).map(({ kind }) => kind));
+    for (const order of orders) expect(order.toSorted().join()).toBe("gap,gap,gap,gap,guess,guess,guess,guess,pairs,pairs");
+    expect(new Set(orders.map((order) => order.join())).size).toBeGreaterThan(5);
+  });
+
+  it("n'emploie que des mots appris, dont une bonne part parmi les derniers", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const lesson = buildLesson(learned(30), String(seed));
+      const used = new Set(lesson.flatMap((step) => (step.kind === "pairs" ? step.board.words : [step.word])));
+      expect([...used].every(({ reviewedAt }) => reviewedAt !== null)).toBe(true);
+      expect(used.size).toBeGreaterThanOrEqual(10);
+      expect([...used].filter(({ lemma }) => recent.includes(lemma)).length).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("reste possible avec un seul mot, et vide sans mot", () => {
+    expect(buildLesson(learned(1), "a").map(({ kind }) => kind).toSorted()).toEqual(["gap", "guess"]);
+    expect(buildLesson(words, "a")).toEqual([]);
   });
 });
 

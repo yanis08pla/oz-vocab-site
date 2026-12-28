@@ -8,11 +8,9 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 });
 /** Avance jusqu'à la prochaine question, en notant la traduction des mots découverts. */
 async function reachQuestion(page: Page, known: Map<string, string>) {
   const screen = async () => [await title(page).textContent(), await page.locator("main p[lang=en]").first().textContent()];
-  while ((await title(page).textContent()) === "Nouveau mot : devine son sens") {
+  while ((await title(page).textContent()) === "Nouveau mot") {
     const before = await screen();
     const word = await page.locator("main p[lang=en]").first().textContent();
-    await page.getByRole("button", { name: "Aucune idée" }).click();
-    await expect(title(page)).toHaveText("Voici le mot.");
     if (!known.has(word!)) {
       known.set(word!, (await page.locator("main p.text-xl").first().textContent())!);
       await expectNoOverflow(page);
@@ -28,7 +26,7 @@ test("une session de révision se fait, se reprend et donne un bilan", async ({ 
   await page.getByRole("link", { name: "Réviser" }).last().click();
   await expect(page.getByText("10 nouveaux mots.")).toBeVisible();
   await expectNoOverflow(page);
-  await page.getByRole("button", { name: "Réviser" }).click();
+  await page.getByRole("button", { name: "Commencer la leçon" }).click();
   await page.waitForURL("/review/session");
 
   const known = new Map<string, string>();
@@ -78,7 +76,7 @@ test("un mot oublié est repris en fin de session", async ({ page }) => {
   await signUp(page, newEmail());
   await onboard(page, "Hugo");
   await page.goto("/review");
-  await page.getByRole("button", { name: "Réviser" }).click();
+  await page.getByRole("button", { name: "Commencer la leçon" }).click();
   await page.waitForURL("/review/session");
   for (let done = 0; done < 10; done++) {
     await expect(progress(page)).toHaveAttribute("value", String(done));
@@ -93,7 +91,7 @@ test("un mot oublié est repris en fin de session", async ({ page }) => {
   await expect(title(page)).toHaveText("Comment le dit-on en anglais ?");
   // Les dix réponses sont déjà enregistrées : la reprise est facultative.
   await page.goto("/review");
-  await expect(page.getByText("Rien à réviser pour l'instant. Prochaine révision demain.")).toBeVisible();
+  await expect(page.getByText("Ces exercices ne changent pas tes dates. Prochaine révision demain.")).toBeVisible();
 });
 
 test("sans pouvoir écouter, les questions passent à l'écrit", async ({ page }) => {
@@ -101,7 +99,7 @@ test("sans pouvoir écouter, les questions passent à l'écrit", async ({ page }
   await signUp(page, email);
   await onboard(page, "Lina");
   await page.goto("/review");
-  await page.getByRole("button", { name: "Réviser" }).click();
+  await page.getByRole("button", { name: "Commencer la leçon" }).click();
   await page.waitForURL("/review/session");
   // Des mots déjà connus, à l'étape où l'exercice est une écoute.
   const db = new pg.Client({ connectionString: "postgresql://postgres:postgres@127.0.0.1:54322/postgres" });

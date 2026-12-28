@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { playCue } from "@/modules/play/sounds";
 import { GameResult, WordLinks } from "@/modules/play/result";
-import { GuessWord } from "@/modules/review/guess-word";
+import { GuessWord } from "./guess-word";
 import type { Accent } from "@/modules/vocabulary/domain";
 import type { GuessRound } from "./domain";
 import { BACK, GameFrame } from "./frame";
@@ -41,6 +41,7 @@ export function GuessGame({ rounds, accent, onReplay }: GuessGameProps) {
     <GameFrame done={index} total={rounds.length}>
       <GuessWord
         key={word.word_id}
+        title="Nouveau mot : devine son sens"
         word={word}
         choices={choices}
         accent={accent}

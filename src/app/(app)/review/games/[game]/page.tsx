@@ -29,7 +29,7 @@ function prepare(game: GameSlug, words: GameWord[], seed: string): GameData {
     case "pairs":
       return { game, boards: buildPairs(pool, seed) };
     case "gap":
-      return { game, rounds: buildGaps(pool, seed) };
+      return { game, rounds: buildGaps(pool, words, seed) };
     case "flash":
       return { game, rounds: buildFlash(pool, seed) };
     case "story":

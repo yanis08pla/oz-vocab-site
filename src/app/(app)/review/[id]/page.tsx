@@ -7,7 +7,7 @@ import { Panel } from "@/components/ui/panel";
 import { FinishParty } from "@/modules/play/finish";
 import { MimosaBranch } from "@/modules/play/mimosa-branch";
 import { getAccount } from "@/modules/profile/queries";
-import { describeReviewDate, describeTime } from "@/modules/review/domain";
+import { describeReviewDate, describeTime, needsFirstLesson } from "@/modules/review/domain";
 import { getNextReview, getReviewOverview, getSummary } from "@/modules/review/queries";
 import { StartReviewButton } from "@/modules/review/start-button";
 
@@ -52,6 +52,13 @@ export default async function ReviewSummaryPage({ params }: PageProps<"/review/[
         </dl>
         {summary.again.length > 0 && <WordPanel title="À retravailler" words={summary.again} />}
         {summary.hard.length > 0 && <WordPanel title="Difficiles" words={summary.hard} />}
+        {!needsFirstLesson(overview, true) && (
+          <Panel title="Place aux exercices" description="Entraîne-toi sur tes mots, autant de leçons que tu veux aujourd'hui.">
+            <Link href="/review/lesson" className={buttonClass("primary", "min-h-14 px-8 text-lg")}>
+              Faire les exercices
+            </Link>
+          </Panel>
+        )}
         <Panel title="Prochaine session">
           <p className="mb-5">
             {canContinue

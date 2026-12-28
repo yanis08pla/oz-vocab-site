@@ -12,7 +12,11 @@ export const GAMES = [
 ] as const;
 export type GameSlug = (typeof GAMES)[number]["slug"];
 
-export type GameWord = CardWord & { isFollowed: boolean };
+export type GameWord = CardWord & {
+  isFollowed: boolean;
+  /** Dernière révision, ou null si le mot n'a pas encore été appris. */
+  reviewedAt: string | null;
+};
 
 type Meaning = Pick<GameWord, "lemma" | "translation" | "alternatives">;
 const meanings = (word: Meaning) => [word.translation, ...word.alternatives].map((text) => text.toLowerCase());
@@ -46,16 +50,18 @@ export function selectPool(words: readonly GameWord[], size: number, seed: strin
 
 export type GuessRound = { word: GameWord; choices: string[] };
 
+const guessRound = (word: GameWord, words: readonly GameWord[], random: () => number): GuessRound => ({
+  word,
+  choices: shuffle([word, ...pickOthers(word, words, 3, random)], random).map(({ translation }) => translation),
+});
+
 /** Des mots encore jamais appris, dans l'ordre d'apprentissage. */
 export function buildGuess(words: readonly GameWord[], seed: string, count = 8): GuessRound[] {
   const random = seededRandom(seed);
   const fresh = words.filter((word) => !word.isFollowed && isVivid(word)).slice(0, count * 3);
   return shuffle(fresh.length >= count ? fresh : words, random)
     .slice(0, count)
-    .map((word) => ({
-      word,
-      choices: shuffle([word, ...pickOthers(word, words, 3, random)], random).map(({ translation }) => translation),
-    }));
+    .map((word) => guessRound(word, words, random));
 }
 
 export type PairBoard = { words: GameWord[]; right: GameWord[] };
@@ -75,7 +81,8 @@ export function buildPairs(pool: readonly GameWord[], seed: string, boards = 3, 
 
 export type GapRound = { word: GameWord; gap: NonNullable<ReturnType<typeof findGap>>; choices: string[] };
 
-export function buildGaps(pool: readonly GameWord[], seed: string, count = 8): GapRound[] {
+/** Les phrases viennent de « pool », les mauvaises réponses de « words ». */
+export function buildGaps(pool: readonly GameWord[], words: readonly GameWord[], seed: string, count = 8): GapRound[] {
   const random = seededRandom(seed);
   return shuffle(pool, random)
     .flatMap((word) => {
@@ -86,8 +93,41 @@ export function buildGaps(pool: readonly GameWord[], seed: string, count = 8): G
     .map(({ word, gap }) => ({
       word,
       gap,
-      choices: shuffle([word, ...pickOthers(word, pool, 3, random)], random).map(({ lemma }) => lemma),
+      choices: shuffle([word, ...pickOthers(word, words, 3, random)], random).map(({ lemma }) => lemma),
     }));
+}
+
+export type LessonStep =
+  | ({ kind: "guess" } & GuessRound)
+  | ({ kind: "gap" } & GapRound)
+  | { kind: "pairs"; board: PairBoard };
+
+/** Mots d'une leçon : au moins la moitié parmi les derniers appris, le reste au hasard parmi les plus anciens. */
+const LESSON_WORDS = 12;
+const RECENT_WORDS = 10;
+
+/** Une leçon d'exercices sur les mots déjà appris : deviner, paires et mot à trou dans un ordre au hasard. */
+export function buildLesson(words: readonly GameWord[], seed: string): LessonStep[] {
+  const random = seededRandom(seed);
+  const learned = words
+    .filter(({ reviewedAt }) => reviewedAt !== null)
+    .toSorted((a, b) => Date.parse(b.reviewedAt!) - Date.parse(a.reviewedAt!));
+  const recent = shuffle(learned.slice(0, RECENT_WORDS), random);
+  const older = shuffle(learned.slice(RECENT_WORDS), random).slice(0, LESSON_WORDS / 2);
+  const pool = [...recent.slice(0, LESSON_WORDS - older.length), ...older];
+
+  const gaps = buildGaps(pool, words, seed, 4);
+  const asked = new Set(gaps.map(({ word }) => word));
+  // Un mot déjà demandé dans une phrase passe en dernier : la leçon en fait travailler davantage.
+  const others = shuffle(pool, random).sort((a, b) => Number(asked.has(a)) - Number(asked.has(b)));
+  return shuffle<LessonStep>(
+    [
+      ...gaps.map((round) => ({ kind: "gap" as const, ...round })),
+      ...others.slice(0, 4).map((word) => ({ kind: "guess" as const, ...guessRound(word, words, random) })),
+      ...buildPairs(pool, seed, 2).map((board) => ({ kind: "pairs" as const, board })),
+    ],
+    random,
+  );
 }
 
 export type FlashRound = { word: GameWord; shown: string; isTrue: boolean };

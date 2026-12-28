@@ -23,13 +23,15 @@ const rows = z.array(
         vocabulary_examples: z.array(z.object({ text_en: z.string(), text_fr: z.string() })),
       }),
     ),
-    user_vocabulary: z.array(z.object({ status: z.string() })),
+    user_vocabulary: z.array(
+      z.object({ status: z.string(), review_schedule: z.array(z.object({ last_reviewed_at: z.string().nullable() })) }),
+    ),
   }),
 );
 
-/** Mots du catalogue commun, dans l'ordre d'apprentissage. Les jeux ne font que lire. */
+/** Mots du catalogue et mots ajoutés par l'utilisateur, dans l'ordre d'apprentissage. Les jeux ne font que lire. */
 export async function getGameWords(): Promise<GameWord[]> {
-  await requireUser();
+  const user = await requireUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("vocabulary_words")
@@ -37,33 +39,33 @@ export async function getGameWords(): Promise<GameWord[]> {
       `id, lemma, kind, word_class, vocabulary_pronunciations (accent, ipa, spelling),
        vocabulary_senses (translation_fr, alternative_translations, definition_en, explanation_fr,
          vocabulary_examples (text_en, text_fr)),
-       user_vocabulary (status)`,
+       user_vocabulary (status, review_schedule (last_reviewed_at))`,
     )
-    .is("owner_id", null)
-    .eq("status", "published")
+    .or(`and(owner_id.is.null,status.eq.published),owner_id.eq.${user.id}`)
     .eq("vocabulary_senses.position", 1)
     .order("learning_rank", { ascending: true, nullsFirst: false })
     .order("id")
     .order("position", { referencedTable: "vocabulary_senses.vocabulary_examples" })
     .limit(1000);
   if (error) throw new Error(`Mots des jeux illisibles : ${error.message}`);
-  return rows.parse(data).flatMap(({ id, lemma, kind, word_class, vocabulary_senses: [sense], ...word }) =>
-    sense
-      ? {
-          word_id: id,
-          lemma,
-          kind,
-          word_class,
-          translation: sense.translation_fr,
-          alternatives: sense.alternative_translations,
-          definition: sense.definition_en,
-          explanation: sense.explanation_fr,
-          examples: sense.vocabulary_examples.map(({ text_en, text_fr }) => ({ en: text_en, fr: text_fr })),
-          pronunciations: word.vocabulary_pronunciations,
-          isFollowed: word.user_vocabulary.some(({ status }) => status !== "suspended"),
-        }
-      : [],
-  );
+  return rows.parse(data).flatMap(({ id, vocabulary_senses: [sense], vocabulary_pronunciations, user_vocabulary, ...word }) => {
+    if (!sense) return [];
+    const followed = user_vocabulary.find(({ status }) => status !== "suspended");
+    return [
+      {
+        ...word,
+        word_id: id,
+        translation: sense.translation_fr,
+        alternatives: sense.alternative_translations,
+        definition: sense.definition_en,
+        explanation: sense.explanation_fr,
+        examples: sense.vocabulary_examples.map(({ text_en, text_fr }) => ({ en: text_en, fr: text_fr })),
+        pronunciations: vocabulary_pronunciations,
+        isFollowed: followed !== undefined,
+        reviewedAt: followed?.review_schedule[0]?.last_reviewed_at ?? null,
+      },
+    ];
+  });
 }
 
 /** Graine d'une nouvelle partie. Attendre la requête garantit une valeur différente à chaque visite. */

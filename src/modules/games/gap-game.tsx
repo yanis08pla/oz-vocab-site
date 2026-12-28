@@ -65,7 +65,8 @@ type SentenceProps = {
   onContinue: () => void;
 };
 
-function Sentence({ round: { word, gap, choices }, accent, isFirst, onAnswer, onContinue }: SentenceProps) {
+/** Une phrase à compléter, puis sa correction. */
+export function Sentence({ round: { word, gap, choices }, accent, isFirst, onAnswer, onContinue }: SentenceProps) {
   /** 0 : aucun indice. 1 : première lettre et longueur. 2 : quatre propositions. */
   const [hint, setHint] = useState(0);
   const [outcome, setOutcome] = useState<ReturnType<typeof checkTyped> | null>(null);

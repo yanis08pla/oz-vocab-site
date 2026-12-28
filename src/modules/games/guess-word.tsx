@@ -8,10 +8,11 @@ import { Petals } from "@/modules/play/petals";
 import { playCue } from "@/modules/play/sounds";
 import type { Accent } from "@/modules/vocabulary/domain";
 import { ListenButton } from "@/modules/vocabulary/listen";
-import { findGap, type CardWord } from "./domain";
-import { WordCard } from "./word-card";
+import { findGap, type CardWord } from "@/modules/review/domain";
+import { WordCard } from "@/modules/review/word-card";
 
 type GuessWordProps = {
+  title: string;
   word: CardWord;
   /** Traductions proposées, dont la bonne. */
   choices: string[];
@@ -21,8 +22,8 @@ type GuessWordProps = {
   onContinue: () => void;
 };
 
-/** Un mot nouveau : on devine son sens dans une phrase, puis sa fiche se dévoile. Rien n'est compté. */
-export function GuessWord({ word, choices, accent, headingRef, onGuess, onContinue }: GuessWordProps) {
+/** On devine le sens d'un mot dans une phrase, puis sa fiche se dévoile. */
+export function GuessWord({ title, word, choices, accent, headingRef, onGuess, onContinue }: GuessWordProps) {
   const [guess, setGuess] = useState<"right" | "wrong" | "unknown" | null>(null);
   const answer = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -61,7 +62,7 @@ export function GuessWord({ word, choices, accent, headingRef, onGuess, onContin
   return (
     <div className="space-y-6">
       <h1 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-muted outline-none">
-        Nouveau mot : devine son sens
+        {title}
       </h1>
       <div>
         <div className="flex flex-wrap items-center gap-2">

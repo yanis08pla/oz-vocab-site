@@ -162,6 +162,13 @@ export function checkTyped(item: Pick<ReviewItem, "lemma" | "pronunciations">, t
   return accepted.some((word) => word.length >= 5 && isOneSlipAway(given, word)) ? "almost" : "wrong";
 }
 
+/**
+ * La première leçon du jour sert à apprendre et à revoir les mots prévus. Les leçons d'exercices
+ * s'ouvrent ensuite, ou tout de suite s'il n'y a rien de prévu.
+ */
+export const needsFirstLesson = (overview: { open_remaining: number; due: number; new: number }, isDone: boolean) =>
+  overview.open_remaining > 0 || (!isDone && overview.due + overview.new > 0);
+
 /** « demain », « dans 4 jours », « dans 2 mois ». */
 export function describeInterval(days: number) {
   if (days <= 0) return "aujourd'hui";
