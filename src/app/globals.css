@@ -107,6 +107,13 @@
   70% { transform: scale(1.15); }
   to { transform: scale(1); }
 }
+@keyframes shake {
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+.shake {
+  animation: shake 0.35s ease-in-out;
+}
 .pop {
   animation: pop 0.3s ease-out;
 }

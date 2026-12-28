@@ -14,8 +14,9 @@ import { SoundToggle } from "@/modules/play/sound-toggle";
 import { playCue } from "@/modules/play/sounds";
 import type { Accent } from "@/modules/vocabulary/domain";
 import { submitReview } from "./actions";
-import { buildSteps, describeInterval, RATINGS, retryStep, withoutListening, type Rating, type ReviewItem } from "./domain";
+import { buildSteps, choicesFor, describeInterval, RATINGS, retryStep, withoutListening, type Rating, type ReviewItem } from "./domain";
 import { ExerciseView, type Answer, type Outcome } from "./exercise";
+import { GuessWord } from "./guess-word";
 import type { ReviewSession } from "./queries";
 import { WordCard } from "./word-card";
 
@@ -141,15 +142,14 @@ export function ReviewRunner({ session, accent, user }: { session: ReviewSession
         className="mt-1 mb-8 block h-2 w-full appearance-none overflow-hidden rounded-full bg-sunken [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-sunken [&::-webkit-progress-value]:bg-primary"
       />
       {step.kind === "discover" ? (
-        <div className="space-y-6">
-          <h1 ref={heading} tabIndex={-1} className="text-lg font-semibold text-muted outline-none">
-            Nouveau mot
-          </h1>
-          <WordCard item={step.item} accent={accent} />
-          <Button type="button" onClick={() => advance()} className="w-full sm:w-auto">
-            Continuer
-          </Button>
-        </div>
+        <GuessWord
+          key={index}
+          word={step.item}
+          choices={choicesFor(step.item, "translation").toReversed()}
+          accent={accent}
+          headingRef={heading}
+          onContinue={() => advance()}
+        />
       ) : outcome === null ? (
         <div className="space-y-6">
           <ExerciseView

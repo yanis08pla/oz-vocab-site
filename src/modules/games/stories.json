@@ -1,0 +1,62 @@
+[
+  {
+    "slug": "new-friend", "title": "Une nouvelle amie",
+    "steps": [
+      { "who": "Sam", "en": "Hi! Are you new here?", "fr": "Salut ! Tu es nouvelle ici ?" },
+      { "who": "Lucy", "en": "Yes, I live in the big house on this street.", "fr": "Oui, j'habite la grande maison de cette rue." },
+      { "ask": "Où habite Lucy ?", "answers": ["Dans la grande maison de la rue", "À côté de l'école", "Dans une autre ville"] },
+      { "who": "Sam", "en": "My name is Sam. I live here with my family.", "fr": "Je m'appelle Sam. J'habite ici avec ma famille." },
+      { "who": "Lucy", "en": "I'm Lucy. I don't know many people in this city.", "fr": "Moi, c'est Lucy. Je ne connais pas beaucoup de monde dans cette ville." },
+      { "who": "Sam", "en": "Come to my house tonight. We always make too much food!", "fr": "Viens chez moi ce soir. On fait toujours trop à manger !" },
+      { "ask": "Que propose Sam à Lucy ?", "answers": ["De venir manger chez lui", "De visiter la ville", "D'aller au restaurant"] },
+      { "who": "Lucy", "en": "Thank you! What time?", "fr": "Merci ! À quelle heure ?" },
+      { "who": "Sam", "en": "At seven. And don't be late: my dad is always hungry!", "fr": "À sept heures. Et ne sois pas en retard : mon père a toujours faim !" },
+      { "ask": "Pourquoi Lucy doit-elle être à l'heure ?", "answers": ["Le père de Sam a toujours faim", "Sam travaille tôt", "Sa famille l'attend"] }
+    ]
+  },
+  {
+    "slug": "lost-phone", "title": "Le téléphone perdu",
+    "steps": [
+      { "who": "Ben", "en": "Emma, I can't find my phone!", "fr": "Emma, je ne trouve pas mon téléphone !" },
+      { "who": "Emma", "en": "Again? Is it in your room?", "fr": "Encore ? Il est dans ta chambre ?" },
+      { "who": "Ben", "en": "No. I looked under the bed and in my bag.", "fr": "Non. J'ai regardé sous le lit et dans mon sac." },
+      { "ask": "Où Ben a-t-il déjà cherché ?", "answers": ["Sous le lit et dans son sac", "Dans la voiture", "Dans la chambre d'Emma"] },
+      { "who": "Emma", "en": "Wait. I can call you.", "fr": "Attends. Je peux t'appeler." },
+      { "who": "Ben", "en": "Good idea! Listen, I can hear it!", "fr": "Bonne idée ! Écoute, je l'entends !" },
+      { "who": "Emma", "en": "Ben, look at your hand.", "fr": "Ben, regarde ta main." },
+      { "ask": "Où est le téléphone ?", "answers": ["Dans la main de Ben", "Sous le lit", "Dans le sac d'Emma"] },
+      { "who": "Ben", "en": "Oh. I think I need some sleep.", "fr": "Oh. Je crois que j'ai besoin de sommeil." },
+      { "ask": "De quoi Ben a-t-il besoin ?", "answers": ["De dormir", "D'un nouveau téléphone", "De manger"] }
+    ]
+  },
+  {
+    "slug": "late-for-work", "title": "En retard au travail",
+    "steps": [
+      { "who": "Paul", "en": "Good morning, Anna. Why are you late?", "fr": "Bonjour, Anna. Pourquoi es-tu en retard ?" },
+      { "who": "Anna", "en": "Sorry! My car is old, and it didn't start.", "fr": "Désolée ! Ma voiture est vieille et elle n'a pas démarré." },
+      { "ask": "Pourquoi Anna est-elle en retard ?", "answers": ["Sa voiture n'a pas démarré", "Elle a trop dormi", "Elle a raté le bus"] },
+      { "who": "Paul", "en": "So how did you get here?", "fr": "Alors, comment es-tu venue ?" },
+      { "who": "Anna", "en": "I walked. It's a long way!", "fr": "À pied. C'est loin !" },
+      { "ask": "Comment Anna est-elle venue ?", "answers": ["À pied", "En voiture", "En train"] },
+      { "who": "Paul", "en": "But Anna, today is Sunday.", "fr": "Mais Anna, aujourd'hui, c'est dimanche." },
+      { "who": "Anna", "en": "What? So why are you here?", "fr": "Quoi ? Alors pourquoi es-tu là, toi ?" },
+      { "who": "Paul", "en": "I love my job. And I never know what day it is.", "fr": "J'adore mon travail. Et je ne sais jamais quel jour on est." },
+      { "ask": "Pourquoi Paul est-il là un dimanche ?", "answers": ["Il ne sait jamais quel jour on est", "Il attendait Anna", "Il n'a pas de maison"] }
+    ]
+  },
+  {
+    "slug": "restaurant", "title": "Au restaurant",
+    "steps": [
+      { "who": "Kate", "en": "Good evening. Are you ready to order?", "fr": "Bonsoir. Vous êtes prêt à commander ?" },
+      { "who": "Leo", "en": "Yes. What is good here?", "fr": "Oui. Qu'est-ce qui est bon ici ?" },
+      { "who": "Kate", "en": "The fish is very good today.", "fr": "Le poisson est très bon aujourd'hui." },
+      { "ask": "Que conseille Kate ?", "answers": ["Le poisson", "La soupe", "Le poulet"] },
+      { "who": "Leo", "en": "I never eat fish. Can I have the soup, please?", "fr": "Je ne mange jamais de poisson. Je peux avoir la soupe, s'il vous plaît ?" },
+      { "who": "Kate", "en": "Of course. Do you want some water too?", "fr": "Bien sûr. Vous voulez aussi de l'eau ?" },
+      { "who": "Leo", "en": "Yes, please. How much is it?", "fr": "Oui, s'il vous plaît. Ça fait combien ?" },
+      { "ask": "Que prend Leo ?", "answers": ["De la soupe et de l'eau", "Du poisson et de l'eau", "De la soupe et un café"] },
+      { "who": "Kate", "en": "For you, it's free. You are our first customer!", "fr": "Pour vous, c'est gratuit. Vous êtes notre premier client !" },
+      { "ask": "Pourquoi Leo ne paie-t-il pas ?", "answers": ["Il est le premier client", "Il connaît Kate", "La soupe était froide"] }
+    ]
+  }
+]

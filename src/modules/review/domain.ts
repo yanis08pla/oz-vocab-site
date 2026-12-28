@@ -42,6 +42,13 @@ export type ReviewItem = {
   intervals: Record<Rating, number>;
 };
 
+/** Ce qu'il faut pour afficher l'essentiel d'une fiche. */
+export type CardWord = Pick<
+  ReviewItem,
+  | "word_id" | "lemma" | "kind" | "word_class" | "translation" | "alternatives"
+  | "definition" | "explanation" | "examples" | "pronunciations"
+>;
+
 /** Un exemple où le mot apparaît tel quel, coupé autour de lui. */
 export function findGap(item: Pick<ReviewItem, "lemma" | "examples">) {
   const word = item.lemma.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -50,6 +57,7 @@ export function findGap(item: Pick<ReviewItem, "lemma" | "examples">) {
     const found = pattern.exec(example.en);
     if (!found) continue;
     return {
+      word: found[0],
       before: example.en.slice(0, found.index),
       after: example.en.slice(found.index + found[0].length),
       translation: example.fr,

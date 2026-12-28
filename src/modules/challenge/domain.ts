@@ -1,4 +1,5 @@
-import type { WordClass } from "@/modules/vocabulary/domain";
+import { pickOthers, selectPool, type GameWord } from "@/modules/games/domain";
+import { seededRandom, shuffle } from "@/modules/play/random";
 
 /** Durée du défi, en secondes. */
 export const CHALLENGE_SECONDS = 120;
@@ -7,17 +8,8 @@ const QUESTION_COUNT = 120;
 /** Mots tirés du catalogue, dans l'ordre d'apprentissage, quand la liste est encore courte. */
 const MINIMUM_WORDS = 40;
 
-export type ChallengeWord = {
-  id: string;
-  lemma: string;
-  word_class: WordClass;
-  translation: string;
-  alternatives: string[];
-  isFollowed: boolean;
-};
-
 export type Question = {
-  wordId: string;
+  word_id: string;
   lemma: string;
   translation: string;
   /** Langue du mot affiché. Les propositions sont dans l'autre langue. */
@@ -25,59 +17,24 @@ export type Question = {
   choices: string[];
 };
 
-/** Hasard reproductible : le défi d'un jour est le même à chaque essai. */
-function seededRandom(seed: string) {
-  let state = 2166136261;
-  for (const letter of seed) state = Math.imul(state ^ letter.charCodeAt(0), 16777619);
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function shuffle<T>(items: readonly T[], random: () => number) {
-  const result = [...items];
-  for (let place = result.length - 1; place > 0; place--) {
-    const other = Math.floor(random() * (place + 1));
-    [result[place], result[other]] = [result[other], result[place]];
-  }
-  return result;
-}
-
-const meanings = (word: ChallengeWord) => [word.translation, ...word.alternatives].map((text) => text.toLowerCase());
-
-/** Deux mots qui partagent une traduction ne peuvent pas être proposés ensemble. */
-const isAmbiguous = (a: ChallengeWord, b: ChallengeWord) =>
-  a.lemma.toLowerCase() === b.lemma.toLowerCase() || meanings(a).some((meaning) => meanings(b).includes(meaning));
-
 /**
  * Le défi du jour. « words » suit l'ordre d'apprentissage. Les mots de l'utilisateur passent
  * d'abord, puis les premiers du catalogue. Chaque tour change l'ordre et le sens de la traduction.
  */
-export function buildChallenge(words: ChallengeWord[], day: string): Question[] {
-  const followed = words.filter((word) => word.isFollowed);
-  const others = words.filter((word) => !word.isFollowed);
-  const pool = [...followed, ...others.slice(0, Math.max(0, MINIMUM_WORDS - followed.length))];
+export function buildChallenge(words: GameWord[], day: string): Question[] {
+  const followed = words.filter((word) => word.isFollowed).length;
+  const pool = selectPool(words, Math.max(MINIMUM_WORDS, followed), day);
   const random = seededRandom(day);
   const questions: Question[] = [];
   for (let round = 0; questions.length < QUESTION_COUNT; round++) {
     const before = questions.length;
     for (const [place, word] of shuffle(pool, random).entries()) {
-      const wrong: ChallengeWord[] = [];
-      const candidates = shuffle(words, random);
-      // Une mauvaise réponse de même nature oblige à connaître le sens.
-      candidates.sort((a, b) => Number(b.word_class === word.word_class) - Number(a.word_class === word.word_class));
-      for (const candidate of candidates) {
-        if (wrong.length === 3) break;
-        if (![word, ...wrong].some((chosen) => isAmbiguous(chosen, candidate))) wrong.push(candidate);
-      }
+      const wrong = pickOthers(word, words, 3, random);
       if (wrong.length < 3) continue;
       const from = (place + round) % 2 === 0 ? "en" : "fr";
-      const answer = (item: ChallengeWord) => (from === "en" ? item.translation : item.lemma);
+      const answer = (item: GameWord) => (from === "en" ? item.translation : item.lemma);
       questions.push({
-        wordId: word.id,
+        word_id: word.word_id,
         lemma: word.lemma,
         translation: word.translation,
         from,
@@ -114,6 +71,3 @@ export function addScore(previous: ChallengeScores | null, day: string, score: n
     record: Math.max(score, previous?.record ?? 0),
   };
 }
-
-export const formatClock = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;

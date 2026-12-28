@@ -1,15 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addScore, buildChallenge, formatClock, parseScores, rightChoice, type ChallengeWord } from "@/modules/challenge/domain";
+import { addScore, buildChallenge, parseScores, rightChoice } from "@/modules/challenge/domain";
+import { formatClock } from "@/modules/play/countdown";
+import { word } from "./game-words";
 
-const word = (place: number, changes: Partial<ChallengeWord> = {}): ChallengeWord => ({
-  id: `id-${place}`,
-  lemma: `word${place}`,
-  word_class: place % 2 ? "verb" : "noun",
-  translation: `mot${place}`,
-  alternatives: [],
-  isFollowed: false,
-  ...changes,
-});
 const words = Array.from({ length: 60 }, (_, place) => word(place));
 
 describe("le défi du jour", () => {
@@ -30,7 +23,7 @@ describe("le défi du jour", () => {
 
   it("prend d'abord les mots de l'utilisateur", () => {
     const list = words.map((item, place) => ({ ...item, isFollowed: place >= 55 }));
-    const asked = new Set(buildChallenge(list, "2026-12-25").map(({ wordId }) => wordId));
+    const asked = new Set(buildChallenge(list, "2026-12-25").map(({ word_id }) => word_id));
     for (const place of [55, 56, 57, 58, 59]) expect(asked).toContain(`id-${place}`);
     expect(asked.size).toBe(40);
   });

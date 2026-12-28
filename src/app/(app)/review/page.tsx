@@ -3,6 +3,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
+import { GameLinks } from "@/modules/games/game-links";
 import { getAccount } from "@/modules/profile/queries";
 import { describeReviewDate } from "@/modules/review/domain";
 import { getNextReview, getReviewOverview } from "@/modules/review/queries";
@@ -50,6 +51,9 @@ export default async function ReviewPage() {
             </Link>
           </section>
         )}
+        <Panel title="Jouer avec les mots" description="Quelques minutes suffisent. Les jeux ne changent pas tes dates de révision.">
+          <GameLinks />
+        </Panel>
         {hasSchedule && (
           <Panel title="Les sept prochains jours">
             <UpcomingReviews days={overview.upcoming} />

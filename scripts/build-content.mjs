@@ -409,6 +409,9 @@ for (const { base, past, participle } of verbs) say(`${base}, ${past[0]}, ${part
 for (const { lemma, pronunciations } of words) {
   say(lemma, Object.fromEntries(pronunciations.map(({ accent, ipa }) => [accent, ipa])));
 }
+for (const { steps } of JSON.parse(readFileSync(`${root}src/modules/games/stories.json`, "utf8"))) {
+  steps.forEach(({ en }) => en && say(en));
+}
 const texts = new Set([...spoken.values()].map(({ text }) => text));
 if (texts.size !== spoken.size) throw new Error("Deux textes à enregistrer ont le même nom de fichier");
 writeFileSync(

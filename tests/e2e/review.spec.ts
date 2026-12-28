@@ -8,9 +8,11 @@ const title = (page: Page) => page.getByRole("heading", { level: 1 });
 /** Avance jusqu'à la prochaine question, en notant la traduction des mots découverts. */
 async function reachQuestion(page: Page, known: Map<string, string>) {
   const screen = async () => [await title(page).textContent(), await page.locator("main p[lang=en]").first().textContent()];
-  while ((await title(page).textContent()) === "Nouveau mot") {
+  while ((await title(page).textContent()) === "Nouveau mot : devine son sens") {
     const before = await screen();
     const word = await page.locator("main p[lang=en]").first().textContent();
+    await page.getByRole("button", { name: "Aucune idée" }).click();
+    await expect(title(page)).toHaveText("Voici le mot.");
     if (!known.has(word!)) {
       known.set(word!, (await page.locator("main p.text-xl").first().textContent())!);
       await expectNoOverflow(page);
