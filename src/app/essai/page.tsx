@@ -9,16 +9,16 @@ import { getAccount } from "@/modules/profile/queries";
 
 export const metadata: Metadata = { title: "Démonstration" };
 
-/** Ouvre la version d'essai sans inscription. Une démonstration déjà commencée reprend, sauf avec « neuf ». « vers » choisit la page d'arrivée. */
+/** Ouvre la version d'essai sans inscription. Une démonstration déjà commencée reprend, sauf avec « neuf ». « vers » choisit la page d'arrivée, et « barre » l'avance d'une démonstration neuve, en pourcentage. */
 export default async function DemoPage({ searchParams }: PageProps<"/essai">) {
   if (!isDemoOpen()) notFound();
-  const { neuf, vers } = await searchParams;
+  const { neuf, vers, barre } = await searchParams;
   const destination = safeNextPath(typeof vers === "string" ? vers : null);
   if (!neuf && (await getSessionUser())?.isTrial && (await getAccount()).onboarded) redirect(destination);
   return (
     <main className="mx-auto w-full max-w-2xl space-y-10 px-5 py-8">
       <Logo />
-      <DemoOpener destination={destination} />
+      <DemoOpener destination={destination} headStart={Number(barre) || 0} />
     </main>
   );
 }

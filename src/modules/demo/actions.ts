@@ -6,15 +6,17 @@ import { replaceGoals } from "@/modules/goals/mutations";
 import { suggestGoals } from "@/modules/goals/suggest";
 import { getCurrentQuestion } from "@/modules/placement/queries";
 import { isDemoOpen } from "./access";
+import { setHeadStart } from "./head-start";
 
 const DAILY_MINUTES = 15;
 /** Garde-fou : le test de niveau est plus court que cela. */
 const MAX_QUESTIONS = 60;
 
 /** Remplit un essai tout neuf : profil, objectifs et test de niveau passé sans rien savoir, donc au niveau débutant. */
-export async function prepareDemo(timezone: string): Promise<boolean> {
+export async function prepareDemo(timezone: string, headStart: number): Promise<boolean> {
   const user = await requireUser();
   if (!isDemoOpen() || !user.isTrial) return false;
+  await setHeadStart(user.id, headStart);
   const supabase = await createClient();
 
   if ((await supabase.rpc("start_placement_test")).error) return false;

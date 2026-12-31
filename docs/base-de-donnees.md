@@ -76,6 +76,17 @@ vrais élèves. La correction se fait dans la base : le navigateur ne reçoit ja
 - **Réglages** : table `private.review_settings`, modifiable sans toucher au code.
 - **Doublons** : chaque réponse porte un identifiant créé par l'appareil, qui ne compte qu'une fois.
 
+## Barre de niveau
+
+Calculée à chaque lecture (`src/modules/level`), sans rien écrire en base :
+
+- **Contenu à apprendre** : les mots et exercices de grammaire du niveau suivant, plus A1 pour atteindre A2.
+  Chaque moitié est pleine à 9 dernières réponses justes sur 10.
+- **À 100 %**, le test de niveau s'ouvre. Le niveau affiché est le plus haut jamais atteint.
+- **Test raté** : la barre redescend à 80 %, et chaque bonne réponse suivante ajoute 1 %.
+- Le premier test peut être refait une fois librement. Ces règles sont tenues par l'application, pas par la base.
+- Les niveaux B2 et C1 ont encore peu de contenu : leur barre se remplit trop vite.
+
 ## Grammaire
 
 - Une série compte 10 exercices au plus : ceux qui ne sont pas encore réussis d'abord, du plus facile

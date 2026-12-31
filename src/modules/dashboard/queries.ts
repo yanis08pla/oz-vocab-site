@@ -56,7 +56,8 @@ export async function getDashboard() {
         .select("skill, cefr_level")
         .eq("user_id", user.id)
         .eq("skill", skill)
-        .order("assessed_at", { ascending: false })
+        // Un niveau atteint ne se perd pas : on garde le plus haut.
+        .order("cefr_level", { ascending: false })
         .limit(1)
         .maybeSingle(),
     ),

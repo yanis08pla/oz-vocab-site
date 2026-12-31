@@ -12,6 +12,9 @@ export type PlacementResult = {
   missedTopics: string[];
 };
 
+/** Un test terminé, avec l'instant où il s'est fini. */
+export type PlacementTest = { completedAt: string; results: PlacementResult[] };
+
 const rank = (result: PlacementResult) => CEFR_LEVELS.indexOf(result.level);
 
 export function skillLabel(skill: Skill) {

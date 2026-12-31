@@ -4,8 +4,10 @@ import { redirect } from "next/navigation";
 import { buttonClass } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
-import { isUncertain, levelLabel, middleLevel, skillLabel, weakestSkill } from "@/modules/placement/domain";
-import { getLatestResults } from "@/modules/placement/queries";
+import { isUncertain, levelLabel, skillLabel, weakestSkill } from "@/modules/placement/domain";
+import { findStanding } from "@/modules/level/domain";
+import { getLevelProgress } from "@/modules/level/queries";
+import { getTests } from "@/modules/placement/queries";
 import { StartButton } from "@/modules/placement/start-button";
 import { catalogHref, parseFilters } from "@/modules/vocabulary/domain";
 import { getCatalog } from "@/modules/vocabulary/queries";
@@ -13,8 +15,12 @@ import { getCatalog } from "@/modules/vocabulary/queries";
 export const metadata: Metadata = { title: "Ton niveau" };
 
 export default async function PlacementResultPage() {
-  const results = await getLatestResults();
-  if (!results?.length) redirect("/placement");
+  const [tests, progress] = await Promise.all([getTests(), getLevelProgress()]);
+  const results = tests.at(-1)?.results;
+  if (!results || !progress) redirect("/placement");
+  const before = findStanding(tests.slice(0, -1));
+  const hasPassed = before !== null && progress.level !== before.level;
+  const hasFailed = before?.next != null && !hasPassed;
 
   const vocabulary = results.find(({ skill }) => skill === "vocabulary")!;
   const weakest = weakestSkill(results);
@@ -25,10 +31,34 @@ export default async function PlacementResultPage() {
   return (
     <>
       <PageHeader
-        title={`Ton niveau à l'écrit : ${levelLabel(middleLevel(results))}`}
-        description="C'est une estimation interne pour adapter ton parcours, pas une certification."
+        title={
+          hasPassed
+            ? `Test réussi : tu passes à ${levelLabel(progress.level)} !`
+            : hasFailed
+              ? `Pas encore ${before.next}, continue d'apprendre`
+              : `Ton niveau à l'écrit : ${levelLabel(progress.level)}`
+        }
+        description={
+          hasFailed
+            ? `Tu gardes ton niveau ${before.level}. Voici ce que ce test montre, pour savoir quoi revoir.`
+            : "C'est une estimation interne pour adapter ton parcours, pas une certification."
+        }
       />
       <div className="space-y-6">
+        {progress.next && (
+          <Panel
+            title={`Ta barre vers ${progress.next} : ${progress.percent} %`}
+            description={
+              hasFailed
+                ? "Fais des révisions et de la grammaire pour la remplir, puis repasse le test."
+                : "Elle se remplit avec les mots et la grammaire que tu apprends. À 100 %, tu passes le test suivant."
+            }
+          >
+            <Link href="/progress" className={buttonClass()}>
+              Voir ma progression
+            </Link>
+          </Panel>
+        )}
         <Panel title="Par compétence">
           <ul className="space-y-4">
             {results.map((result) => (
@@ -71,13 +101,13 @@ export default async function PlacementResultPage() {
               : `Le catalogue n'a pas encore de mots de niveau ${vocabulary.level} : parcours les niveaux précédents pour repérer ceux qui te manquent.`}
           </p>
           <div className="mt-5 flex flex-wrap items-start gap-3">
-            <Link href={total > 0 ? catalogHref(levelFilters) : "/vocabulary"} className={buttonClass()}>
+            <Link href={total > 0 ? catalogHref(levelFilters) : "/vocabulary"} className={buttonClass("secondary")}>
               {total > 0 ? `Voir les mots ${vocabulary.level}` : "Voir le vocabulaire"}
             </Link>
             <Link href="/grammar" className={buttonClass("secondary")}>
               Voir la grammaire
             </Link>
-            <StartButton label="Refaire le test" variant="secondary" />
+            {progress.canTest && <StartButton label="Refaire le test" variant="secondary" />}
           </div>
         </Panel>
       </div>

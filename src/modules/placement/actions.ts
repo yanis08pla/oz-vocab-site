@@ -6,12 +6,16 @@ import { z } from "zod";
 import type { FormState } from "@/lib/form-state";
 import { requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { getLevelProgress } from "@/modules/level/queries";
+import { getCurrentQuestion } from "./queries";
 
 const failed = (message: string): FormState => ({ status: "error", message });
 const NOT_CURRENT_QUESTION = "22023";
 
 export async function startPlacement(): Promise<FormState> {
   await requireUser();
+  const [progress, question] = await Promise.all([getLevelProgress(), getCurrentQuestion()]);
+  if (progress && !progress.canTest && !question) return failed("Remplis d'abord ta barre de progression.");
   const supabase = await createClient();
   const { error } = await supabase.rpc("start_placement_test");
   if (error) return failed("Le test n'a pas pu démarrer. Vérifie ta connexion et réessaie.");
