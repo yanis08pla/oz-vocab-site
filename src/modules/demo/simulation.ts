@@ -55,7 +55,8 @@ export async function getSimulated(user: SessionUser, isComprehension: boolean):
     const isRight = kind === "justes" || (kind === "sauf-comprehension" && !isComprehension);
     return Array.from({ length: BATCH }, (_, index) => ({
       item: `demo-${place}-${batch}-${index}`,
-      at: parseInt(batch.slice(2), 36) * 1000,
+      // Deux lots de la même seconde gardent leur ordre.
+      at: parseInt(batch.slice(2), 36) * 1000 + place,
       level: index % 3 === 0 ? target - 1 : target,
       isRight,
       guess: 0.25,
