@@ -15,7 +15,7 @@ const NOT_CURRENT_QUESTION = "22023";
 export async function startPlacement(): Promise<FormState> {
   await requireUser();
   const [progress, question] = await Promise.all([getLevelProgress(), getCurrentQuestion()]);
-  if (progress && !progress.canTest && !question) return failed("Remplis d'abord ta barre de progression.");
+  if (progress && !progress.isFull && !question) return failed("Remplis d'abord ta barre de progression.");
   const supabase = await createClient();
   const { error } = await supabase.rpc("start_placement_test");
   if (error) return failed("Le test n'a pas pu démarrer. Vérifie ta connexion et réessaie.");

@@ -13,6 +13,7 @@ import { SkillScale } from "@/modules/dashboard/skill-scale";
 import { EditGoalsLink, TodayGoals } from "@/modules/dashboard/today-goals";
 import { WeekChart } from "@/modules/dashboard/week-chart";
 import { getGoals } from "@/modules/goals/queries";
+import { formatPercent } from "@/modules/level/domain";
 import { getLevelProgress } from "@/modules/level/queries";
 import { getAccount } from "@/modules/profile/queries";
 import { getKnownWords } from "@/modules/vocabulary/queries";
@@ -117,7 +118,7 @@ export default async function DashboardPage() {
             <p className="mt-6">
               {progress.isFull
                 ? `Ta barre vers ${progress.next} est pleine : c'est le moment de passer le test.`
-                : `Ta barre vers ${progress.next} est à ${progress.percent} %.`}{" "}
+                : `Ta barre vers ${progress.next} est à ${formatPercent(progress.percent)}.`}{" "}
               <Link href="/progress" className="font-semibold text-primary underline underline-offset-4 hover:text-primary-hover">
                 {progress.isFull ? "Passer le test" : "Voir ma progression"}
               </Link>

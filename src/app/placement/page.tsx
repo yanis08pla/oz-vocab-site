@@ -3,6 +3,7 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { QuestionForm } from "@/modules/placement/question-form";
+import { formatPercent } from "@/modules/level/domain";
 import { getLevelProgress } from "@/modules/level/queries";
 import { getCurrentQuestion } from "@/modules/placement/queries";
 import { StartButton } from "@/modules/placement/start-button";
@@ -13,14 +14,14 @@ export default async function PlacementPage() {
   const question = await getCurrentQuestion();
   if (question) return <QuestionForm key={question.id} question={question} />;
   const progress = await getLevelProgress();
-  if (progress && !progress.canTest) {
+  if (progress && !progress.isFull) {
     return (
       <>
         <PageHeader
           title={progress.next ? "Le prochain test s'ouvre à 100 %" : "Tu as atteint le plus haut niveau du test"}
           description={
             progress.next
-              ? `Ta barre vers ${progress.next} est à ${progress.percent} %. Continue d'apprendre pour la remplir.`
+              ? `Ta barre vers ${progress.next} est à ${formatPercent(progress.percent)}. Continue d'apprendre pour la remplir.`
               : "Tu peux continuer à apprendre des mots et de la grammaire."
           }
         />

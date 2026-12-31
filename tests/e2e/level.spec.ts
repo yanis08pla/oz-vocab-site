@@ -38,13 +38,28 @@ test("la barre pleine ouvre un test, qui fait passer au niveau suivant", async (
   await openDemo(page, 0);
   await expect(page.getByRole("heading", { name: "De A1 à A2" })).toBeVisible();
   await expect(bar(page)).toHaveAttribute("value", "0");
-  await expect(page.getByText("0 sur 190")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Passer le test/ })).toHaveCount(0);
+  await expect(page.getByText(/^0 sur 1\s500 mots$/)).toBeVisible();
+  await expect(page.getByText("190 mots disponibles pour l'instant.")).toBeVisible();
+  await expect(page.getByText("Pas encore disponible dans l'application.")).toHaveCount(2);
+  // Le test n'existe nulle part tant que la barre n'est pas pleine.
+  await expect(page.getByRole("button", { name: /test/i })).toHaveCount(0);
+  await page.goto("/placement/result");
+  await expect(page.getByRole("button", { name: /test/i })).toHaveCount(0);
+  await page.goto("/placement");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le prochain test s'ouvre à 100 %");
+  await expect(page.getByRole("button", { name: /test/i })).toHaveCount(0);
+
+  // Sans pouvoir écouter, l'écoute n'est plus demandée.
+  await page.goto("/profile");
+  await page.getByLabel("Je ne peux pas écouter").check();
+  await page.goto("/progress");
+  await expect(page.getByRole("progressbar", { name: "Compréhension écrite" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Compréhension orale" })).toHaveCount(0);
   await expectNoOverflow(page);
 
   await openDemo(page, 100);
   await expect(bar(page)).toHaveAttribute("value", "100");
-  await expect(page.getByText("la barre a une avance de 100 %")).toBeVisible();
+  await expect(page.getByText(/chaque partie a une avance de 100/)).toBeVisible();
   await expectNoOverflow(page);
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Passer le test", exact: true }).click();
@@ -96,5 +111,4 @@ test("un test raté garde le niveau, et la barre remonte avec les bonnes répons
   await expect(page.locator("main").getByRole("progressbar")).toHaveAttribute("value", "4");
   await page.goto("/progress");
   await expect(bar(page)).toHaveAttribute("value", String(80 + right));
-  await expect(page.getByText(`${right} sur 190`)).toBeVisible();
 });

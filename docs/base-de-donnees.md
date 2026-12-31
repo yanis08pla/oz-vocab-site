@@ -78,14 +78,17 @@ vrais élèves. La correction se fait dans la base : le navigateur ne reçoit ja
 
 ## Barre de niveau
 
-Calculée à chaque lecture (`src/modules/level`), sans rien écrire en base :
+Calculée à chaque lecture (`src/modules/level`), sans rien écrire en base. Quatre parties comptent chacune
+pour un quart et s'arrêtent à leur exigence : le test n'apparaît que si toutes sont remplies.
 
-- **Contenu à apprendre** : les mots et exercices de grammaire du niveau suivant, plus A1 pour atteindre A2.
-  Chaque moitié est pleine à 9 dernières réponses justes sur 10.
-- **À 100 %**, le test de niveau s'ouvre. Le niveau affiché est le plus haut jamais atteint.
-- **Test raté** : la barre redescend à 80 %, et chaque bonne réponse suivante ajoute 1 %.
-- Le premier test peut être refait une fois librement. Ces règles sont tenues par l'application, pas par la base.
-- Les niveaux B2 et C1 ont encore peu de contenu : leur barre se remplit trop vite.
+- **Vocabulaire** : mots dont la dernière réponse est juste. Il en faut 1 500 pour A2, puis 1 250 de plus pour B1,
+  500 pour B2 et 500 pour C1 : bornes basses de Milton et Alexiou (2009). La liste Cambridge A2 Key 2020 en compte 1 599.
+- **Compréhension écrite et orale** : 40 exercices réussis chacune (`exercises`, `exercise_attempts`). Ce nombre est notre
+  choix, il n'existe pas de norme. Les tables existent, mais ni contenu ni fonction d'enregistrement pour l'instant.
+  L'écoute n'est pas demandée si l'appareil porte le réglage « Je ne peux pas écouter ».
+- **Grammaire** : 9 exercices sur 10 des leçons du niveau.
+- **Test raté** : le niveau est gardé, la barre redescend à 80 %, et chaque bonne réponse suivante ajoute 1 %.
+- Le niveau affiché est le plus haut jamais atteint. Ces règles sont tenues par l'application, pas par la base.
 
 ## Grammaire
 

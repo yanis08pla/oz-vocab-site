@@ -5,10 +5,9 @@ import { buttonClass } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Panel } from "@/components/ui/panel";
 import { isUncertain, levelLabel, skillLabel, weakestSkill } from "@/modules/placement/domain";
-import { findStanding } from "@/modules/level/domain";
+import { findStanding, formatPercent } from "@/modules/level/domain";
 import { getLevelProgress } from "@/modules/level/queries";
 import { getTests } from "@/modules/placement/queries";
-import { StartButton } from "@/modules/placement/start-button";
 import { catalogHref, parseFilters } from "@/modules/vocabulary/domain";
 import { getCatalog } from "@/modules/vocabulary/queries";
 
@@ -47,11 +46,11 @@ export default async function PlacementResultPage() {
       <div className="space-y-6">
         {progress.next && (
           <Panel
-            title={`Ta barre vers ${progress.next} : ${progress.percent} %`}
+            title={`Ta barre vers ${progress.next} : ${formatPercent(progress.percent)}`}
             description={
               hasFailed
-                ? "Fais des révisions et de la grammaire pour la remplir, puis repasse le test."
-                : "Elle se remplit avec les mots et la grammaire que tu apprends. À 100 %, tu passes le test suivant."
+                ? "Continue d'apprendre pour la remplir : le test se rouvrira à 100 %."
+                : "Le prochain test apparaîtra quand ton vocabulaire, ta compréhension et ta grammaire seront dignes de ce niveau."
             }
           >
             <Link href="/progress" className={buttonClass()}>
@@ -107,7 +106,6 @@ export default async function PlacementResultPage() {
             <Link href="/grammar" className={buttonClass("secondary")}>
               Voir la grammaire
             </Link>
-            {progress.canTest && <StartButton label="Refaire le test" variant="secondary" />}
           </div>
         </Panel>
       </div>

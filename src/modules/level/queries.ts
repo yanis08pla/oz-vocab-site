@@ -6,11 +6,28 @@ import { createClient } from "@/lib/supabase/server";
 import { getHeadStart } from "@/modules/demo/head-start";
 import { getLessons } from "@/modules/grammar/queries";
 import { getTests } from "@/modules/placement/queries";
-import { fillBar, findStanding, levelsToLearn } from "./domain";
+import { cannotListenHere } from "@/modules/limits/cookie";
+import {
+  advance,
+  COMPREHENSION_NEEDED,
+  fillBar,
+  findStanding,
+  grammarNeeded,
+  levelsToLearn,
+  wordsNeeded,
+  type Part,
+} from "./domain";
 
 const studiedRows = z.array(
   z.object({
     review_history: z.array(z.object({ rating: z.string(), answered_correctly: z.boolean().nullable() })),
+  }),
+);
+
+const exerciseRows = z.array(
+  z.object({
+    skill: z.enum(["reading", "listening"]),
+    exercise_attempts: z.array(z.object({ score: z.number().nullable() })),
   }),
 );
 
@@ -20,14 +37,12 @@ export const getLevelProgress = cache(async () => {
   const tests = await getTests();
   const standing = findStanding(tests);
   if (!standing) return null;
-  // Un seul test : il peut être refait librement, au cas où il se serait mal passé.
-  const isFirst = tests.length === 1;
   const { level, next, failedAt } = standing;
-  if (!next) return { level, next, canTest: isFirst };
+  if (!next) return { level, next, isFull: false };
 
   const levels = levelsToLearn(next);
   const supabase = await createClient();
-  const [catalog, studied, lessons, rightWords, rightGrammar] = await Promise.all([
+  const [catalog, studied, exercises, lessons, isListeningSkipped, headStart, ...rights] = await Promise.all([
     supabase
       .from("vocabulary_words")
       .select("id", { count: "exact", head: true })
@@ -43,7 +58,17 @@ export const getLevelProgress = cache(async () => {
       .in("vocabulary_words.cefr_level", levels)
       .order("reviewed_at", { referencedTable: "review_history", ascending: false })
       .limit(1, { referencedTable: "review_history" }),
+    supabase
+      .from("exercises")
+      .select("skill, exercise_attempts (score)")
+      .in("skill", ["reading", "listening"])
+      .in("cefr_level", levels)
+      .eq("status", "published")
+      .order("attempted_at", { referencedTable: "exercise_attempts", ascending: false })
+      .limit(1, { referencedTable: "exercise_attempts" }),
     getLessons(),
+    cannotListenHere(user.id),
+    level === "A1" ? getHeadStart(user) : 0,
     supabase
       .from("review_history")
       .select("id", { count: "exact", head: true })
@@ -56,8 +81,14 @@ export const getLevelProgress = cache(async () => {
       .eq("user_id", user.id)
       .eq("is_correct", true)
       .gt("attempted_at", failedAt ?? "infinity"),
+    supabase
+      .from("exercise_attempts")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("score", 1)
+      .gt("attempted_at", failedAt ?? "infinity"),
   ]);
-  for (const { error } of [catalog, studied, rightWords, rightGrammar]) {
+  for (const { error } of [catalog, studied, exercises, ...rights]) {
     if (error) throw new Error(`Progression illisible : ${error.message}`);
   }
 
@@ -66,30 +97,45 @@ export const getLevelProgress = cache(async () => {
     .parse(studied.data)
     .filter(({ review_history: [last] }) => last.answered_correctly ?? ["good", "easy"].includes(last.rating));
   const scope = lessons.filter(({ cefr_level }) => levels.includes(cefr_level));
-  const words = { done: known.length, total: catalog.count ?? 0 };
-  const grammar = {
-    done: scope.reduce((sum, { correct }) => sum + correct, 0),
-    total: scope.reduce((sum, { exercises }) => sum + exercises, 0),
+  const comprehension = exerciseRows.parse(exercises.data);
+  const understand = (skill: "reading" | "listening"): Part => {
+    const all = comprehension.filter((exercise) => exercise.skill === skill);
+    return {
+      name: skill,
+      done: all.filter(({ exercise_attempts: [last] }) => last?.score === 1).length,
+      needed: COMPREHENSION_NEEDED,
+      available: all.length,
+    };
   };
-  const headStart = level === "A1" ? await getHeadStart(user) : 0;
-  const { percent, isRetrying } = fillBar({
-    words,
-    grammar,
-    headStart,
-    rightSinceFailure: failedAt ? (rightWords.count ?? 0) + (rightGrammar.count ?? 0) : null,
-  });
+  const grammarTotal = scope.reduce((sum, { exercises }) => sum + exercises, 0);
+  const real: Part[] = [
+    { name: "words", done: known.length, needed: wordsNeeded(next), available: catalog.count ?? 0 },
+    understand("reading"),
+    ...(isListeningSkipped ? [] : [understand("listening")]),
+    {
+      name: "grammar",
+      done: scope.reduce((sum, { correct }) => sum + correct, 0),
+      needed: grammarNeeded(grammarTotal),
+      available: grammarTotal,
+    },
+  ];
+  const parts = real.map((part) => advance(part, headStart));
+  const { percent, isRetrying } = fillBar(
+    parts,
+    failedAt ? rights.reduce((sum, { count }) => sum + (count ?? 0), 0) : null,
+  );
   return {
     level,
     next,
     levels,
-    words,
-    grammar,
+    parts,
     percent,
     headStart,
     isRetrying,
+    /** Le contenu manque encore pour remplir la barre. */
+    isIncomplete: real.some(({ available, needed }) => available < needed),
     lesson: scope.find(({ correct, exercises }) => correct < exercises) ?? null,
     isFull: percent === 100,
-    canTest: isFirst || percent === 100,
   };
 });
 export type LevelProgress = NonNullable<Awaited<ReturnType<typeof getLevelProgress>>>;
