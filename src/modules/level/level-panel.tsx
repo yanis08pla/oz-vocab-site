@@ -2,13 +2,14 @@ import Link from "next/link";
 import { buttonClass } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/cn";
-import { levelLabel } from "@/modules/placement/domain";
+import { CEFR_LEVELS, type CefrLevel } from "@/modules/dashboard/domain";
+import { Simulator } from "@/modules/demo/simulator";
+import { levelLabel, skillLabel } from "@/modules/placement/domain";
 import { StartButton } from "@/modules/placement/start-button";
-import { catalogHref, parseFilters } from "@/modules/vocabulary/domain";
-import { formatPercent, partPercent, PARTS, type Part } from "./domain";
+import { describePart, formatPercent, type Part } from "./domain";
 import type { LevelProgress } from "./queries";
 
-/** La barre entre deux niveaux, ses parties, et le test seulement quand elle est pleine. */
+/** La barre entre deux niveaux, estimée en continu, et le test seulement quand le niveau est là. */
 export function LevelPanel({ progress }: { progress: LevelProgress | null }) {
   if (!progress) {
     return (
@@ -26,8 +27,7 @@ export function LevelPanel({ progress }: { progress: LevelProgress | null }) {
       </Panel>
     );
   }
-  const { level, next, levels, parts, percent, headStart, isRetrying, isIncomplete, isFull, lesson } = progress;
-  const left = Math.ceil(100 - percent);
+  const { level, next, parts, percent, isRejudging, isIncomplete, isFull, lesson, canSimulate, isSimulated } = progress;
   return (
     <Panel title={`De ${level} à ${next}`}>
       <div className="flex items-center gap-4">
@@ -36,41 +36,38 @@ export function LevelPanel({ progress }: { progress: LevelProgress | null }) {
         <span className="font-display text-xl font-bold">{next}</span>
       </div>
       <p className="mt-2 text-center font-display text-3xl font-bold tabular-nums">{formatPercent(percent)}</p>
-      {headStart > 0 && (
+      {isSimulated && (
         <p className="mt-3 rounded-xl bg-primary-soft px-4 py-3 text-base">
-          Démonstration : chaque partie a une avance de {formatPercent(headStart)}, ces chiffres ne sont pas les tiens.
+          Démonstration : cette barre contient des réponses simulées, ce ne sont pas tes vrais résultats.
         </p>
       )}
 
       {isFull ? (
         <div className="mt-5 space-y-4">
           <p className="max-w-prose text-xl">
-            Tu as le vocabulaire et la compréhension du niveau {next}. Le test est ouvert : 19 questions, environ 8 minutes.
+            D&apos;après tes réponses, tu as le niveau {next}. Passe le test pour le confirmer : 19 questions, environ 8 minutes.
           </p>
           <p className="max-w-prose text-muted">Si tu le rates, tu gardes ton niveau {level} et tu continues d&apos;apprendre.</p>
           <StartButton label={`Passer le test ${next}`} />
         </div>
       ) : (
         <p className="mt-5 max-w-prose">
-          {isRetrying
-            ? `Ton dernier test n'a pas encore donné ${next}. Chaque bonne réponse, en révision, en compréhension ou en grammaire, ajoute 1\u00a0% : ${left > 1 ? `encore ${left}` : "encore une"} avant de le repasser.`
-            : `Le test ${next} apparaîtra quand chaque partie sera remplie.`}
+          {isRejudging
+            ? `Ton dernier test n'a pas encore donné ${next}. Continue d'apprendre : ton niveau est rejugé à partir de tes nouvelles réponses.`
+            : `Ton niveau est évalué à chaque réponse. Le test ${next} apparaîtra dès que tu auras ce niveau partout.`}
         </p>
       )}
 
       <ul className="mt-6 space-y-5">
         {parts.map((part) => (
-          <PartRow key={part.name} part={part} />
+          <PartRow key={part.skill} part={part} target={next} />
         ))}
       </ul>
 
       {!isFull && (
         <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            href={levels[0] === "A1" ? "/review" : catalogHref({ ...parseFilters({}), level: next })}
-            className={buttonClass()}
-          >
-            {levels[0] === "A1" ? "Apprendre des mots" : `Choisir des mots ${next}`}
+          <Link href="/review" className={buttonClass()}>
+            Continuer d&apos;apprendre
           </Link>
           {lesson && (
             <Link href={`/grammar/${lesson.slug}`} className={buttonClass("secondary")}>
@@ -81,13 +78,13 @@ export function LevelPanel({ progress }: { progress: LevelProgress | null }) {
       )}
       <div className="mt-6 max-w-prose space-y-2 text-base text-muted">
         {isIncomplete && !isFull && (
-          <p>
-            Oz Vocab n&apos;a pas encore assez de contenu pour aller jusqu&apos;à {next}. La barre avancera plus loin à mesure
-            qu&apos;il sera ajouté.
-          </p>
+          <p>Oz Vocab n&apos;a pas encore assez de mots et de phrases {next} pour juger ce niveau. Le test attendra qu&apos;il y en ait.</p>
         )}
-        <p>Un mot ou un exercice compte quand ta dernière réponse est juste.</p>
-        {parts.some(({ name }) => name === "listening") && (
+        <p>
+          Réussir une question difficile fait plus monter la barre, et une erreur peut la faire baisser. La compréhension est
+          jugée sur des phrases courtes pour l&apos;instant.
+        </p>
+        {parts.some(({ skill }) => skill === "listening") && (
           <p>
             Tu ne peux pas écouter ? Dis-le dans{" "}
             <Link href="/profile" className="font-semibold text-primary underline underline-offset-4 hover:text-primary-hover">
@@ -97,32 +94,27 @@ export function LevelPanel({ progress }: { progress: LevelProgress | null }) {
           </p>
         )}
       </div>
+      {canSimulate && (
+        <div className="mt-6">
+          <Simulator target={CEFR_LEVELS.indexOf(next) + 1} />
+        </div>
+      )}
     </Panel>
   );
 }
 
-function PartRow({ part }: { part: Part }) {
-  const { name, done, needed, available } = part;
-  const unit = name === "words" ? "mots" : "exercices";
+function PartRow({ part, target }: { part: Part; target: CefrLevel }) {
+  const name = skillLabel(part.skill);
   return (
     <li>
-      <div className="flex items-baseline justify-between gap-4">
-        <span className="font-semibold">{PARTS[name]}</span>
-        <span className="text-right tabular-nums">
-          {format(Math.min(done, needed))} sur {format(needed)} {unit}
-        </span>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <span className="font-semibold">{name}</span>
+        <span className="text-base text-muted">{describePart(part, target)}</span>
       </div>
-      <Bar label={PARTS[name]} percent={partPercent(part)} className="mt-1.5 h-2.5 w-full" />
-      {available < needed && (
-        <p className="mt-1 text-base text-muted">
-          {available === 0 ? "Pas encore disponible dans l'application." : `${format(available)} ${unit} disponibles pour l'instant.`}
-        </p>
-      )}
+      <Bar label={name} percent={Math.floor(part.progress * 100)} className="mt-1.5 h-2.5 w-full" />
     </li>
   );
 }
-
-const format = (count: number) => count.toLocaleString("fr-FR");
 
 function Bar({ label, percent, className }: { label: string; percent: number; className: string }) {
   return (

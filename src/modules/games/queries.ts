@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { CEFR_LEVELS } from "@/modules/dashboard/domain";
 import { ACCENT_LABELS, WORD_CLASSES, WORD_KINDS, type Accent, type WordClass } from "@/modules/vocabulary/domain";
 import type { GameWord } from "./domain";
 
@@ -11,6 +12,8 @@ const rows = z.array(
   z.object({
     id: z.string(),
     lemma: z.string(),
+    cefr_level: z.enum(CEFR_LEVELS).nullable(),
+    owner_id: z.string().nullable(),
     kind: z.enum(WORD_KINDS),
     word_class: z.enum(WORD_CLASSES.map(({ value }) => value) as [WordClass, ...WordClass[]]),
     vocabulary_pronunciations: z.array(z.object({ accent, ipa: z.string(), spelling: z.string().nullable() })),
@@ -36,7 +39,7 @@ export async function getGameWords(): Promise<GameWord[]> {
   const { data, error } = await supabase
     .from("vocabulary_words")
     .select(
-      `id, lemma, kind, word_class, vocabulary_pronunciations (accent, ipa, spelling),
+      `id, lemma, cefr_level, owner_id, kind, word_class, vocabulary_pronunciations (accent, ipa, spelling),
        vocabulary_senses (translation_fr, alternative_translations, definition_en, explanation_fr,
          vocabulary_examples (text_en, text_fr)),
        user_vocabulary (status, review_schedule (last_reviewed_at))`,
@@ -48,13 +51,14 @@ export async function getGameWords(): Promise<GameWord[]> {
     .order("position", { referencedTable: "vocabulary_senses.vocabulary_examples" })
     .limit(1000);
   if (error) throw new Error(`Mots des jeux illisibles : ${error.message}`);
-  return rows.parse(data).flatMap(({ id, vocabulary_senses: [sense], vocabulary_pronunciations, user_vocabulary, ...word }) => {
+  return rows.parse(data).flatMap(({ id, cefr_level, owner_id, vocabulary_senses: [sense], vocabulary_pronunciations, user_vocabulary, ...word }) => {
     if (!sense) return [];
     const followed = user_vocabulary.find(({ status }) => status !== "suspended");
     return [
       {
         ...word,
         word_id: id,
+        level: owner_id === null ? cefr_level : null,
         translation: sense.translation_fr,
         alternatives: sense.alternative_translations,
         definition: sense.definition_en,

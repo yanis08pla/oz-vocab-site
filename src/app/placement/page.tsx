@@ -18,10 +18,10 @@ export default async function PlacementPage() {
     return (
       <>
         <PageHeader
-          title={progress.next ? "Le prochain test s'ouvre à 100 %" : "Tu as atteint le plus haut niveau du test"}
+          title={progress.next ? "Le prochain test n'est pas encore ouvert" : "Tu as atteint le plus haut niveau du test"}
           description={
             progress.next
-              ? `Ta barre vers ${progress.next} est à ${formatPercent(progress.percent)}. Continue d'apprendre pour la remplir.`
+              ? `Il apparaîtra dès que tes réponses montreront que tu as le niveau ${progress.next}. Ta barre est à ${formatPercent(progress.percent)}.`
               : "Tu peux continuer à apprendre des mots et de la grammaire."
           }
         />

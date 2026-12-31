@@ -9,7 +9,7 @@ import { getAccount } from "@/modules/profile/queries";
 
 export const metadata: Metadata = { title: "Démonstration" };
 
-/** Ouvre la version d'essai sans inscription. Une démonstration déjà commencée reprend, sauf avec « neuf ». « vers » choisit la page d'arrivée, et « barre » l'avance d'une démonstration neuve, en pourcentage. */
+/** Ouvre la version d'essai sans inscription. Une démonstration déjà commencée reprend, sauf avec « neuf ». « vers » choisit la page d'arrivée, et « barre » le nombre de lots de dix bonnes réponses simulées au départ. */
 export default async function DemoPage({ searchParams }: PageProps<"/essai">) {
   if (!isDemoOpen()) notFound();
   const { neuf, vers, barre } = await searchParams;
@@ -18,7 +18,7 @@ export default async function DemoPage({ searchParams }: PageProps<"/essai">) {
   return (
     <main className="mx-auto w-full max-w-2xl space-y-10 px-5 py-8">
       <Logo />
-      <DemoOpener destination={destination} headStart={Number(barre) || 0} />
+      <DemoOpener destination={destination} rightBatches={Number(barre) || 0} />
     </main>
   );
 }

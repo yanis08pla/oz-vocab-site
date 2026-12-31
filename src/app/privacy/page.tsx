@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-xl font-semibold">Ce qui est enregistré</h2>
           <p className="mt-1">
-            Ton adresse e-mail, les réponses de ton profil, tes objectifs, ta progression et les avis
+            Ton adresse e-mail, les réponses de ton profil, celles de tes exercices et de tes tests, tes objectifs, ta progression et les avis
             que tu envoies, avec la page ouverte et ton type d&apos;appareil. Ton mot
             de passe est chiffré : personne ne peut le lire.
           </p>

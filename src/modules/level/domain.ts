@@ -1,8 +1,6 @@
 import { CEFR_LEVELS, type CefrLevel } from "@/modules/dashboard/domain";
 import { HIGHEST_TESTED_LEVEL, middleLevel, type PlacementTest } from "@/modules/placement/domain";
-
-/** Après un test raté, la barre redescend ici, et chaque bonne réponse la remonte d'un point. */
-const RETRY_START = 80;
+import { estimateSkill, type Answer, type SkillEstimate } from "./estimate";
 
 const rank = (level: CefrLevel) => CEFR_LEVELS.indexOf(level);
 
@@ -29,60 +27,61 @@ export function findStanding(tests: readonly PlacementTest[]): Standing | null {
   return { level, next: isHighest ? null : CEFR_LEVELS[rank(level) + 1], failedAt };
 }
 
-/** Ce qu'il faut apprendre pour atteindre un niveau. A1 est aussi le niveau des grands débutants : A2 comprend donc ses bases. */
-export const levelsToLearn = (target: CefrLevel): CefrLevel[] => (target === "A2" ? ["A1", "A2"] : [target]);
+export type JudgedSkill = "vocabulary" | "reading" | "listening" | "grammar";
+export type Part = SkillEstimate & { skill: JudgedSkill };
+export type Evidence = Record<JudgedSkill, Answer[]>;
 
 /**
- * Mots anglais à connaître en tout pour chaque niveau : bornes basses de Milton et Alexiou (2009).
- * La liste officielle de Cambridge pour l'examen A2 Key en compte 1 599.
+ * Réponses d'un test de niveau. La base ne donne pas le niveau de chaque question, seulement le bilan :
+ * les bonnes réponses comptent au niveau trouvé, les autres au-dessus.
  */
-const VOCABULARY_SIZE: Record<CefrLevel, number> = { A1: 0, A2: 1500, B1: 2750, B2: 3250, C1: 3750, C2: 4500 };
-
-/** Mots à apprendre entre le niveau actuel et celui visé. */
-export const wordsNeeded = (target: CefrLevel) => VOCABULARY_SIZE[target] - VOCABULARY_SIZE[CEFR_LEVELS[rank(target) - 1]];
-
-/** Questions de compréhension à réussir par niveau, en lecture et en écoute. Notre choix : aucun nombre officiel n'existe. */
-export const COMPREHENSION_NEEDED = 40;
-
-/** Exercices de grammaire à réussir : 9 sur 10. */
-export const grammarNeeded = (total: number) => Math.ceil((total * 9) / 10);
-
-export const PARTS = {
-  words: "Vocabulaire",
-  reading: "Compréhension écrite",
-  listening: "Compréhension orale",
-  grammar: "Grammaire",
-} as const;
-
-export type Part = {
-  name: keyof typeof PARTS;
-  done: number;
-  needed: number;
-  /** Ce que l'application propose aujourd'hui. En dessous de « needed », la partie ne peut pas encore être remplie. */
-  available: number;
-};
-
-const share = ({ done, needed }: Part) => (needed === 0 ? 1 : Math.min(1, done / needed));
-
-/** Au dixième inférieur : 100 n'apparaît que si tout est vraiment rempli. */
-const toPercent = (value: number) => Math.floor(value * 1000 + 1e-6) / 10;
-export const partPercent = (part: Part) => toPercent(share(part));
-
-export const formatPercent = (percent: number) => `${percent.toLocaleString("fr-FR")}\u00a0%`;
-
-/**
- * Remplissage de la barre, de 0 à 100. Chaque partie compte autant et s'arrête à son exigence :
- * être très fort dans l'une ne remplace pas une autre.
- * « isRetrying » : tout est appris, il ne manque que des bonnes réponses depuis le test raté.
- */
-export function fillBar(parts: readonly Part[], rightSinceFailure: number | null) {
-  const learned = toPercent(parts.reduce((sum, part) => sum + share(part), 0) / parts.length);
-  const ceiling = rightSinceFailure === null ? 100 : RETRY_START + rightSinceFailure;
-  return { percent: Math.min(learned, ceiling, 100), isRetrying: learned === 100 && ceiling < 100 };
+export function testAnswers({ completedAt, results }: PlacementTest, skill: JudgedSkill): Answer[] {
+  const result = results.find((item) => item.skill === skill);
+  if (!result) return [];
+  const level = rank(result.level) + 1;
+  return Array.from({ length: result.answered }, (_, place) => {
+    const isRight = place < result.correct;
+    return {
+      item: `test-${completedAt}-${place}`,
+      at: Date.parse(completedAt),
+      level: isRight || result.correct === 0 ? level : level + 1,
+      isRight,
+      guess: 0.15,
+      weight: 1,
+    };
+  });
 }
 
-/** Avance d'une démonstration, en pourcentage de chaque exigence. */
-export const advance = (part: Part, points: number): Part => ({
-  ...part,
-  done: part.done + Math.floor((part.needed * points) / 100),
-});
+/** Après un test raté, on attend ce nombre de nouvelles réponses avant de le proposer encore. */
+const FRESH_ANSWERS = 15;
+const WAITING_LIMIT = 90;
+
+/**
+ * La barre est la moyenne des compétences, et le test s'ouvre quand toutes atteignent le niveau :
+ * être très fort dans l'une ne remplace pas une autre.
+ */
+export function judge(evidence: Partial<Evidence>, target: CefrLevel, failedAt: string | null) {
+  const parts = Object.entries(evidence).map(
+    ([skill, answers]): Part => ({ skill: skill as JudgedSkill, ...estimateSkill(answers, rank(target) + 1) }),
+  );
+  const since = failedAt ? Date.parse(failedAt) : null;
+  const fresh = Object.values(evidence).flat().filter(({ at }) => since !== null && at > since).length;
+  const isRejudging = since !== null && fresh < FRESH_ANSWERS;
+  const isReady = parts.every(({ progress }) => progress === 1);
+  const average = Math.floor((parts.reduce((sum, { progress }) => sum + progress, 0) / parts.length) * 100);
+  return {
+    parts,
+    percent: isReady && !isRejudging ? 100 : Math.min(average, isRejudging ? WAITING_LIMIT : 99),
+    isRejudging,
+    isFull: isReady && !isRejudging,
+  };
+}
+
+/** Ce que l'estimation permet de dire, sans compter d'exercices. */
+export function describePart({ progress, isJudged }: SkillEstimate, target: CefrLevel) {
+  if (progress === 1) return `Niveau ${target} atteint`;
+  if (!isJudged) return "Pas encore assez de réponses pour juger";
+  return progress >= 0.6 ? "Tu t'en approches" : "À construire";
+}
+
+export const formatPercent = (percent: number) => `${percent.toLocaleString("fr-FR")}\u00a0%`;

@@ -1,16 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CefrLevel } from "@/modules/dashboard/domain";
-import {
-  advance,
-  fillBar,
-  findStanding,
-  formatPercent,
-  grammarNeeded,
-  levelsToLearn,
-  partPercent,
-  wordsNeeded,
-  type Part,
-} from "@/modules/level/domain";
+import { describePart, findStanding, judge, testAnswers } from "@/modules/level/domain";
+import { estimateSkill, type Answer } from "@/modules/level/estimate";
 
 const test = (level: CefrLevel, day: number) => ({
   completedAt: `2026-12-0${day}`,
@@ -37,42 +28,72 @@ describe("le niveau", () => {
   it("s'arrête au plus haut niveau que le test mesure", () => {
     expect(findStanding([test("C1", 1)])?.next).toBeNull();
   });
-  it("demande aussi les bases pour atteindre A2", () => {
-    expect(levelsToLearn("A2")).toEqual(["A1", "A2"]);
-    expect(levelsToLearn("B1")).toEqual(["B1"]);
+});
+
+const answers = (count: number, changes: Partial<Answer> = {}): Answer[] =>
+  Array.from({ length: count }, (_, place) => ({
+    item: `item-${changes.level ?? 2}-${changes.isRight ?? true}-${place}`,
+    at: Date.parse("2026-12-10") + place,
+    level: 2,
+    isRight: true,
+    guess: 0.25,
+    weight: 1,
+    ...changes,
+  }));
+
+describe("l'estimation d'une compétence", () => {
+  it("ne dit rien sans réponse, ni sur un coup de chance", () => {
+    expect(estimateSkill([], 2)).toEqual({ progress: 0, isJudged: false });
+    const lucky = estimateSkill(answers(4), 2);
+    expect(lucky.isJudged).toBe(false);
+    expect(lucky.progress).toBeLessThan(1);
+  });
+  it("atteint le niveau avec des réponses justes et régulières au niveau visé", () => {
+    expect(estimateSkill(answers(20), 2)).toEqual({ progress: 1, isJudged: true });
+  });
+  it("ne donne pas le niveau à qui ne réussit que le facile", () => {
+    expect(estimateSkill(answers(60, { level: 1 }), 2).progress).toBeLessThan(1);
+  });
+  it("baisse après des erreurs", () => {
+    const wrong = answers(8, { isRight: false, at: Date.parse("2026-12-20") });
+    expect(estimateSkill([...answers(20), ...wrong], 2).progress).toBeLessThan(0.9);
+  });
+  it("ne compte que la dernière réponse à une même question", () => {
+    const same = answers(20, { item: "seule" });
+    expect(estimateSkill(same, 2).isJudged).toBe(false);
   });
 });
 
 describe("la barre", () => {
-  const part = (name: Part["name"], done: number, needed = 100): Part => ({ name, done, needed, available: 500 });
-  const bar = (counts: number[], right: number | null = null) =>
-    fillBar(counts.map((done, place) => part((["words", "reading", "listening", "grammar"] as const)[place], done)), right);
+  const good = answers(20);
+  const all = { vocabulary: good, reading: good, listening: good, grammar: good };
 
-  it("demande chaque partie : une force ne cache pas une faiblesse", () => {
-    expect(bar([0, 0, 0, 0]).percent).toBe(0);
-    expect(bar([500, 0, 0, 0]).percent).toBe(25);
-    expect(bar([500, 500, 500, 99]).percent).toBe(99.7);
-    expect(bar([100, 100, 100, 100]).percent).toBe(100);
+  it("ouvre le test quand toutes les compétences ont le niveau", () => {
+    expect(judge(all, "A2", null)).toMatchObject({ percent: 100, isFull: true });
+  });
+  it("reste incomplète si la compréhension est faible", () => {
+    const { percent, isFull } = judge({ ...all, reading: answers(20, { isRight: false }) }, "A2", null);
+    expect(isFull).toBe(false);
+    expect(percent).toBeLessThanOrEqual(75);
   });
   it("ne demande pas l'écoute à qui ne peut pas écouter", () => {
-    expect(fillBar([part("words", 100), part("reading", 100), part("grammar", 100)], null).percent).toBe(100);
+    expect(judge({ vocabulary: good, reading: good, grammar: good }, "A2", null).isFull).toBe(true);
   });
-  it("montre aussi les petits pas", () => {
-    expect(partPercent(part("words", 10, 1500))).toBe(0.6);
-    expect(formatPercent(0.6)).toBe("0,6\u00a0%");
+  it("attend de nouvelles réponses après un test raté", () => {
+    expect(judge(all, "A2", "2026-12-15")).toMatchObject({ percent: 90, isRejudging: true, isFull: false });
+    expect(judge(all, "A2", "2026-12-09")).toMatchObject({ percent: 100, isRejudging: false, isFull: true });
   });
-  it("demande le vocabulaire réel de chaque niveau", () => {
-    expect((["A2", "B1", "B2", "C1"] as const).map(wordsNeeded)).toEqual([1500, 1250, 500, 500]);
-    expect(grammarNeeded(190)).toBe(171);
+  it("tient compte des tests de niveau passés", () => {
+    const failed = { ...test("A1", 1) };
+    failed.results = failed.results.map((result) => ({ ...result, correct: 0 }));
+    expect(testAnswers(failed, "vocabulary").map(({ level, isRight }) => [level, isRight])).toEqual(Array(5).fill([1, false]));
+    expect(testAnswers(test("B1", 1), "reading").every(({ level, isRight }) => level === 3 && isRight)).toBe(true);
+    expect(testAnswers(test("B1", 1), "listening")).toEqual([]);
   });
-  it("redescend à 80 après un test raté, puis remonte à chaque bonne réponse", () => {
-    const full = [100, 100, 100, 100];
-    expect(bar(full, 0)).toEqual({ percent: 80, isRetrying: true });
-    expect(bar(full, 19)).toEqual({ percent: 99, isRetrying: true });
-    expect(bar(full, 20)).toEqual({ percent: 100, isRetrying: false });
-    expect(bar([50, 50, 50, 50], 0)).toEqual({ percent: 50, isRetrying: false });
-  });
-  it("ajoute l'avance d'une démonstration à chaque partie", () => {
-    expect(advance(part("words", 3, 1500), 100).done).toBe(1503);
+  it("se décrit sans compter d'exercices", () => {
+    expect(describePart({ progress: 1, isJudged: true }, "A2")).toBe("Niveau A2 atteint");
+    expect(describePart({ progress: 0.8, isJudged: false }, "A2")).toBe("Pas encore assez de réponses pour juger");
+    expect(describePart({ progress: 0.8, isJudged: true }, "A2")).toBe("Tu t'en approches");
+    expect(describePart({ progress: 0.2, isJudged: true }, "A2")).toBe("À construire");
   });
 });

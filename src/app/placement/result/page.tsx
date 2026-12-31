@@ -49,8 +49,8 @@ export default async function PlacementResultPage() {
             title={`Ta barre vers ${progress.next} : ${formatPercent(progress.percent)}`}
             description={
               hasFailed
-                ? "Continue d'apprendre pour la remplir : le test se rouvrira à 100 %."
-                : "Le prochain test apparaîtra quand ton vocabulaire, ta compréhension et ta grammaire seront dignes de ce niveau."
+                ? "Continue d'apprendre : le test reviendra quand tes nouvelles réponses montreront que tu as le niveau."
+                : "Ton niveau est évalué à chaque réponse. Le prochain test apparaîtra dès que tu auras ce niveau."
             }
           >
             <Link href="/progress" className={buttonClass()}>

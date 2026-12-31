@@ -4,7 +4,7 @@ import { compareWriting } from "@/modules/games/writing";
 import { word } from "./game-words";
 
 // Les mots d'essai n'ont pas d'enregistrement.
-const buildLesson = (all: typeof words, seed: string, canPlay = () => true) => build(all, seed, canPlay);
+const buildLesson = (all: typeof words, seed: string, canPlay = () => true) => build(all, seed, { canPlay });
 const words = Array.from({ length: 60 }, (_, place) => word(place, { isFollowed: place < 5 }));
 const like = word(100, { lemma: "like", translation: "aimer", alternatives: ["apprécier"] });
 const love = word(101, { lemma: "love", translation: "adorer", alternatives: ["Aimer"] });
@@ -60,9 +60,9 @@ describe("une leçon d'exercices", () => {
     }));
   const recent = ["word0", "word1", "word2", "word3", "word4", "word5", "word6", "word7", "word8", "word9"];
 
-  it("mélange les six exercices, dans un ordre qui change", () => {
+  it("mélange les sept exercices, dans un ordre qui change", () => {
     const orders = Array.from({ length: 10 }, (_, seed) => buildLesson(learned(30), String(seed)).map(({ kind }) => kind));
-    for (const order of orders) expect(order.toSorted().join()).toBe("gap,gap,guess,guess,listen,listen,pairs,speak,speak,write");
+    for (const order of orders) expect(order.toSorted().join()).toBe("gap,gap,guess,listen,listen,pairs,read,read,speak,speak,write");
     expect(new Set(orders.map((order) => order.join())).size).toBeGreaterThan(5);
   });
 
@@ -84,22 +84,31 @@ describe("une leçon d'exercices", () => {
   it("emploie un mot différent dans chaque exercice, dès dix mots appris", () => {
     for (let seed = 0; seed < 20; seed++) {
       const used = buildLesson(learned(10), String(seed)).flatMap((step) => (step.kind === "pairs" ? [] : [step.word.lemma]));
-      expect(new Set(used).size).toBe(9);
+      expect(new Set(used).size).toBe(10);
     }
   });
 
   it("remplace l'oral pour qui ne peut pas écouter ou parler", () => {
     const kinds = (canListen: boolean, canSpeak: boolean) =>
       buildLesson(learned(30), "a").map((step) => playableStep(step, { canListen, canSpeak }).kind).toSorted().join();
-    expect(kinds(true, false)).toBe("gap,gap,gap,gap,guess,guess,listen,listen,pairs,write");
-    expect(kinds(false, true)).toBe("gap,gap,gap,gap,guess,guess,guess,guess,pairs,write");
+    expect(kinds(true, false)).toBe("gap,gap,gap,gap,guess,listen,listen,pairs,read,read,write");
+    expect(kinds(false, true)).toBe("gap,gap,gap,gap,guess,guess,guess,pairs,read,read,write");
   });
 
   it("ne fait pas écouter une phrase sans enregistrement", () => {
     const kinds = buildLesson(learned(30), "a", () => false).map(({ kind }) => kind);
-    expect(kinds).toHaveLength(10);
+    expect(kinds).toHaveLength(11);
     expect(kinds).not.toContain("listen");
     expect(kinds).not.toContain("speak");
+  });
+
+  it("fait lire et écouter une phrase du niveau suivant, même jamais vue", () => {
+    const harder = Array.from({ length: 4 }, (_, place) => word(300 + place, { level: "A2" }));
+    for (let seed = 0; seed < 10; seed++) {
+      const lesson = build([...learned(30), ...harder], String(seed), { next: "A2", canPlay: () => true });
+      const kinds = lesson.flatMap((step) => (step.kind !== "pairs" && step.word.level === "A2" ? [step.kind] : []));
+      expect(kinds.toSorted()).toEqual(["listen", "read"]);
+    }
   });
 
   it("propose quatre sens différents, dont le bon", () => {

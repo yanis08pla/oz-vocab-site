@@ -28,26 +28,39 @@ async function takeTest(page: Page, isRight: boolean) {
 }
 
 const bar = (page: Page) => page.getByRole("progressbar", { name: /Progression vers le niveau/ });
-const openDemo = async (page: Page, points: number) => {
-  await page.goto(`/essai?neuf=1&barre=${points}&vers=/progress`);
+const openDemo = async (page: Page, batches: number) => {
+  await page.goto(`/essai?neuf=1&barre=${batches}&vers=/progress`);
   await page.waitForURL("/progress", { timeout: 30_000 });
 };
+const percent = async (page: Page) => Number(await bar(page).getAttribute("value"));
 
-test("la barre pleine ouvre un test, qui fait passer au niveau suivant", async ({ page }) => {
+test("la barre suit les réponses, et le test s'ouvre quand le niveau est là", async ({ page }) => {
   test.setTimeout(120_000);
   await openDemo(page, 0);
   await expect(page.getByRole("heading", { name: "De A1 à A2" })).toBeVisible();
   await expect(bar(page)).toHaveAttribute("value", "0");
-  await expect(page.getByText(/^0 sur 1\s500 mots$/)).toBeVisible();
-  await expect(page.getByText("190 mots disponibles pour l'instant.")).toBeVisible();
-  await expect(page.getByText("Pas encore disponible dans l'application.")).toHaveCount(2);
-  // Le test n'existe nulle part tant que la barre n'est pas pleine.
-  await expect(page.getByRole("button", { name: /test/i })).toHaveCount(0);
-  await page.goto("/placement/result");
-  await expect(page.getByRole("button", { name: /test/i })).toHaveCount(0);
+  await expect(page.getByText("Pas encore assez de réponses pour juger")).toHaveCount(4);
+  // Le test n'existe nulle part tant que le niveau n'est pas là.
+  await expect(page.getByRole("button", { name: /Passer le test/ })).toHaveCount(0);
   await page.goto("/placement");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le prochain test s'ouvre à 100 %");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le prochain test n'est pas encore ouvert");
   await expect(page.getByRole("button", { name: /test/i })).toHaveCount(0);
+
+  // Une compréhension faible bloque le test, même si tout le reste est là.
+  await page.goto("/progress");
+  const simulate = async (name: string) => {
+    const button = page.getByRole("button", { name });
+    await button.click();
+    await expect(button).toBeEnabled();
+  };
+  for (let batch = 0; batch < 6; batch++) await simulate("10 justes, mais une compréhension faible");
+  await expect(page.getByText("Niveau A2 atteint")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /Passer le test/ })).toHaveCount(0);
+  const before = await percent(page);
+  expect(before).toBeGreaterThan(40);
+  await simulate("10 erreurs partout");
+  await expect.poll(() => percent(page)).toBeLessThan(before);
+  await expectNoOverflow(page);
 
   // Sans pouvoir écouter, l'écoute n'est plus demandée.
   await page.goto("/profile");
@@ -55,11 +68,10 @@ test("la barre pleine ouvre un test, qui fait passer au niveau suivant", async (
   await page.goto("/progress");
   await expect(page.getByRole("progressbar", { name: "Compréhension écrite" })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Compréhension orale" })).toHaveCount(0);
-  await expectNoOverflow(page);
 
-  await openDemo(page, 100);
+  await openDemo(page, 6);
   await expect(bar(page)).toHaveAttribute("value", "100");
-  await expect(page.getByText(/chaque partie a une avance de 100/)).toBeVisible();
+  await expect(page.getByText("Niveau A2 atteint")).toHaveCount(4);
   await expectNoOverflow(page);
   await page.goto("/dashboard");
   await page.getByRole("link", { name: "Passer le test", exact: true }).click();
@@ -68,47 +80,21 @@ test("la barre pleine ouvre un test, qui fait passer au niveau suivant", async (
   await page.waitForURL("/placement");
   await takeTest(page, true);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Test réussi : tu passes à C1 ou plus !$/);
-  await expect(page.getByRole("button", { name: "Refaire le test" })).toHaveCount(0);
   await expectNoOverflow(page);
 });
 
-test("un test raté garde le niveau, et la barre remonte avec les bonnes réponses", async ({ page }) => {
+test("un test raté garde le niveau et fait baisser la barre", async ({ page }) => {
   test.setTimeout(120_000);
-  await openDemo(page, 100);
+  await openDemo(page, 6);
   await page.getByRole("button", { name: "Passer le test A2" }).click();
   await page.waitForURL("/placement");
   await takeTest(page, false);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pas encore A2, continue d'apprendre");
   await expect(page.getByText("Tu gardes ton niveau A1.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Refaire le test" })).toHaveCount(0);
   await expectNoOverflow(page);
-  await page.goto("/placement");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Le prochain test s'ouvre à 100 %");
   await page.getByRole("link", { name: "Voir ma progression" }).click();
   await page.waitForURL("/progress");
-  await expect(bar(page)).toHaveAttribute("value", "80");
-  await expect(page.getByText("encore 20 avant de le repasser")).toBeVisible();
-
-  // Quatre mots appris : chaque bonne réponse vaut un point.
-  await page.goto("/review");
-  await page.getByRole("button", { name: "Commencer la leçon" }).click();
-  await page.waitForURL("/review/session");
-  const title = page.getByRole("heading", { level: 1 });
-  let right = 0;
-  for (let done = 0; done < 4; done++) {
-    await expect(page.locator("main").getByRole("progressbar")).toHaveAttribute("value", String(done));
-    while ((await title.textContent()) === "Nouveau mot") {
-      const word = page.locator("main p[lang=en]").first();
-      const before = `${await title.textContent()} ${await word.textContent()}`;
-      await page.getByRole("button", { name: "Continuer", exact: true }).click();
-      await expect.poll(async () => `${await title.textContent()} ${await word.textContent()}`).not.toBe(before);
-    }
-    await page.locator("main .grid > button").first().click();
-    const isRight = (await title.textContent())!.startsWith("C'est juste");
-    if (isRight) right++;
-    await page.getByRole("button", { name: isRight ? "Je connais dans 2 jours" : "J'ai eu des difficultés" }).click();
-  }
-  await expect(page.locator("main").getByRole("progressbar")).toHaveAttribute("value", "4");
-  await page.goto("/progress");
-  await expect(bar(page)).toHaveAttribute("value", String(80 + right));
+  expect(await percent(page)).toBeLessThanOrEqual(90);
+  await expect(page.getByText("rejugé à partir de tes nouvelles réponses")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Passer le test/ })).toHaveCount(0);
 });

@@ -78,17 +78,22 @@ vrais élèves. La correction se fait dans la base : le navigateur ne reçoit ja
 
 ## Barre de niveau
 
-Calculée à chaque lecture (`src/modules/level`), sans rien écrire en base. Quatre parties comptent chacune
-pour un quart et s'arrêtent à leur exigence : le test n'apparaît que si toutes sont remplies.
+Estimation continue, calculée à chaque lecture (`src/modules/level/estimate.ts`), sans nombre d'exercices à atteindre.
 
-- **Vocabulaire** : mots dont la dernière réponse est juste. Il en faut 1 500 pour A2, puis 1 250 de plus pour B1,
-  500 pour B2 et 500 pour C1 : bornes basses de Milton et Alexiou (2009). La liste Cambridge A2 Key 2020 en compte 1 599.
-- **Compréhension écrite et orale** : 40 exercices réussis chacune (`exercises`, `exercise_attempts`). Ce nombre est notre
-  choix, il n'existe pas de norme. Les tables existent, mais ni contenu ni fonction d'enregistrement pour l'instant.
+- **Méthode** : pour chaque niveau possible, probabilité d'obtenir les réponses enregistrées (même modèle que le test de
+  niveau). Une question difficile pèse plus, une réponse au hasard est prévue, une réponse ancienne s'efface peu à peu.
+  La barre suit une borne prudente : une compétence est pleine quand il y a 9 chances sur 10 que le niveau soit atteint.
+- **Compétences** : vocabulaire, compréhension écrite et orale, grammaire. Le test s'ouvre quand toutes ont le niveau.
   L'écoute n'est pas demandée si l'appareil porte le réglage « Je ne peux pas écouter ».
-- **Grammaire** : 9 exercices sur 10 des leçons du niveau.
-- **Test raté** : le niveau est gardé, la barre redescend à 80 %, et chaque bonne réponse suivante ajoute 1 %.
-- Le niveau affiché est le plus haut jamais atteint. Ces règles sont tenues par l'application, pas par la base.
+- **Sources** : `review_history`, `grammar_attempts`, bilans des tests de niveau, phrases lues ou écoutées dans les leçons,
+  petit test du week-end. Poids et seuils sont notre choix, vérifiés sur des élèves simulés, pas une norme.
+- **Test raté** : le niveau est gardé, les erreurs font baisser la barre, et il faut 15 nouvelles réponses avant de le
+  revoir. Le niveau affiché est le plus haut jamais atteint. Ces règles sont tenues par l'application, pas par la base.
+- **Petit test du week-end** (`src/modules/weekly`) : samedi et dimanche à l'heure du compte, une fois, facultatif.
+  12 questions, dont une part du niveau suivant qui grandit avec la barre. Il ne change pas le niveau à lui seul.
+- **Rangement** : les 48 dernières réponses aux phrases et la date du dernier petit test sont dans les métadonnées du
+  compte (`user_metadata.oz_pratique`), modifiables par la personne pour elle seule. À déplacer dans une table plus tard.
+- **Limite** : la compréhension n'est mesurée que sur des phrases courtes ; `exercises` est vide.
 
 ## Grammaire
 

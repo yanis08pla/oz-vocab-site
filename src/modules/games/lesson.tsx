@@ -6,6 +6,7 @@ import { GameResult, type MissedWord } from "@/modules/play/result";
 import { playCue } from "@/modules/play/sounds";
 import { useLimits } from "@/modules/limits/use-limits";
 import type { Accent } from "@/modules/vocabulary/domain";
+import { reportSentence } from "@/modules/weekly/report-sentence";
 import { playableStep, type LessonStep } from "./domain";
 import { LessonFrame } from "./frame";
 import { GapSentence } from "./gap-sentence";
@@ -94,14 +95,18 @@ export function Lesson({ steps, accent, user }: { steps: LessonStep[]; accent: A
           onAnswer={(isRight) => answer(isRight, step.word)}
           onContinue={advance}
         />
-      ) : step.kind === "listen" ? (
+      ) : step.kind === "listen" || step.kind === "read" ? (
         <ListenSentence
           key={key}
           sentence={step.sentence}
           choices={step.choices}
           accent={accent}
+          isWritten={step.kind === "read"}
           headingRef={heading}
-          onAnswer={(isRight) => answer(isRight, step.word)}
+          onAnswer={(isRight) => {
+            answer(isRight, step.word);
+            reportSentence(step.kind === "read" ? "reading" : "listening", step.word.level, step.sentence.en, isRight);
+          }}
           onCannotListen={() => change({ cannotListen: true })}
           onContinue={advance}
         />

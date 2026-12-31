@@ -42,7 +42,7 @@ export default async function ReviewSummaryPage({ params }: PageProps<"/review/[
       <NewBadges user={account.id} badges={badges} />
       <div className="space-y-6">
         {progress?.next && progress.isFull && (
-          <Panel title="Ta barre est pleine !" description={`C'est le moment de passer le test pour atteindre ${progress.next}.`}>
+          <Panel title={`Tu as le niveau ${progress.next} !`} description={"Tes réponses le montrent. Passe le test pour le confirmer."}>
             <Link href="/progress" className={buttonClass("primary", "min-h-14 px-8 text-lg")}>
               Voir le test {progress.next}
             </Link>

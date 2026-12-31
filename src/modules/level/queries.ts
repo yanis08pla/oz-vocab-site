@@ -3,139 +3,159 @@ import { cache } from "react";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { getHeadStart } from "@/modules/demo/head-start";
+import { CEFR_LEVELS } from "@/modules/dashboard/domain";
+import { canSimulate, getSimulated } from "@/modules/demo/simulation";
 import { getLessons } from "@/modules/grammar/queries";
-import { getTests } from "@/modules/placement/queries";
 import { cannotListenHere } from "@/modules/limits/cookie";
-import {
-  advance,
-  COMPREHENSION_NEEDED,
-  fillBar,
-  findStanding,
-  grammarNeeded,
-  levelsToLearn,
-  wordsNeeded,
-  type Part,
-} from "./domain";
+import { getTests } from "@/modules/placement/queries";
+import { getRecord } from "@/modules/weekly/queries";
+import type { SentenceAnswer } from "@/modules/weekly/record";
+import { findStanding, judge, testAnswers, type Evidence, type JudgedSkill } from "./domain";
+import type { Answer } from "./estimate";
 
-const studiedRows = z.array(
+/** Au-delà, les réponses sont trop anciennes pour peser. */
+const RECENT = 400;
+/** En dessous, le catalogue ne permet pas de juger ce niveau. */
+const ENOUGH_WORDS = 10;
+
+const level = z.enum(CEFR_LEVELS);
+const levelNumber = (value: z.infer<typeof level>) => CEFR_LEVELS.indexOf(value) + 1;
+
+const reviewRows = z.array(
   z.object({
-    review_history: z.array(z.object({ rating: z.string(), answered_correctly: z.boolean().nullable() })),
+    answered_correctly: z.boolean(),
+    rating: z.string(),
+    exercise_type: z.string().nullable(),
+    due_before: z.string().nullable(),
+    reviewed_at: z.string(),
+    user_vocabulary: z.object({
+      word_id: z.string(),
+      vocabulary_words: z.object({ cefr_level: level.nullable(), owner_id: z.string().nullable() }),
+    }),
   }),
 );
 
-const exerciseRows = z.array(
+const grammarRows = z.array(
   z.object({
-    skill: z.enum(["reading", "listening"]),
-    exercise_attempts: z.array(z.object({ score: z.number().nullable() })),
+    exercise_id: z.string(),
+    is_correct: z.boolean(),
+    attempted_at: z.string(),
+    grammar_exercises: z.object({ type: z.string(), grammar_lessons: z.object({ cefr_level: level }) }),
   }),
 );
 
-/** Niveau actuel et avancement vers le suivant, calculés à partir des réponses enregistrées. Null sans test terminé. */
+/** Une réponse à écrire se devine rarement ; un choix entre quatre, une fois sur quatre. */
+const guessChance = (isTyped: boolean) => (isTyped ? 0.02 : 0.25);
+
+/** Un mot vu juste avant renseigne peu ; retrouvé des jours plus tard, beaucoup plus. */
+const vocabularyAnswers = (rows: z.infer<typeof reviewRows>): Answer[] =>
+  rows.flatMap(({ user_vocabulary: { word_id, vocabulary_words: word }, ...row }) => {
+    if (word.owner_id !== null || word.cefr_level === null) return [];
+    const isKnownBefore = row.rating === "easy" && row.answered_correctly;
+    return [
+      {
+        item: `word-${word_id}`,
+        at: Date.parse(row.reviewed_at),
+        level: levelNumber(word.cefr_level),
+        isRight: row.answered_correctly,
+        guess: guessChance(["type_word", "gap"].includes(row.exercise_type ?? "")),
+        weight: row.due_before !== null ? 0.6 : isKnownBefore ? 0.5 : 0.2,
+      },
+    ];
+  });
+
+function grammarAnswers(rows: z.infer<typeof grammarRows>): Answer[] {
+  const tries = new Map<string, number>();
+  for (const { exercise_id } of rows) tries.set(exercise_id, (tries.get(exercise_id) ?? 0) + 1);
+  return rows.map(({ exercise_id, is_correct, attempted_at, grammar_exercises: exercise }) => ({
+    item: `grammar-${exercise_id}`,
+    at: Date.parse(attempted_at),
+    level: levelNumber(exercise.grammar_lessons.cefr_level),
+    isRight: is_correct,
+    guess: guessChance(exercise.type !== "choice"),
+    weight: tries.get(exercise_id)! > 1 ? 0.4 : 0.8,
+  }));
+}
+
+/** Comprendre une phrase courte est plus facile que comprendre un texte : elle pèse un peu moins. */
+const sentenceAnswers = (answers: readonly SentenceAnswer[], wanted: JudgedSkill): Answer[] =>
+  answers
+    .filter(({ skill }) => skill === wanted)
+    .map(({ item, at, level: value, isRight }) => ({
+      item: `short-${item}`,
+      at: at * 60_000,
+      level: value,
+      isRight,
+      guess: 0.25,
+      weight: wanted === "vocabulary" ? 1 : 0.6,
+    }));
+
+/** Niveau actuel et estimation du suivant, d'après toutes les réponses enregistrées. Null sans test terminé. */
 export const getLevelProgress = cache(async () => {
   const user = await requireUser();
   const tests = await getTests();
   const standing = findStanding(tests);
   if (!standing) return null;
-  const { level, next, failedAt } = standing;
-  if (!next) return { level, next, isFull: false };
+  const { next, failedAt } = standing;
+  if (!next) return { level: standing.level, next, isFull: false as const };
 
-  const levels = levelsToLearn(next);
   const supabase = await createClient();
-  const [catalog, studied, exercises, lessons, isListeningSkipped, headStart, ...rights] = await Promise.all([
+  const [reviews, attempts, words, lessons, record, isListeningSkipped, simulated, simulatedComprehension] = await Promise.all([
+    supabase
+      .from("review_history")
+      .select(
+        `answered_correctly, rating, exercise_type, due_before, reviewed_at,
+         user_vocabulary!inner (word_id, vocabulary_words!inner (cefr_level, owner_id))`,
+      )
+      .eq("user_id", user.id)
+      .not("answered_correctly", "is", null)
+      .order("reviewed_at", { ascending: false })
+      .limit(RECENT),
+    supabase
+      .from("grammar_attempts")
+      .select("exercise_id, is_correct, attempted_at, grammar_exercises!inner (type, grammar_lessons!inner (cefr_level))")
+      .eq("user_id", user.id)
+      .order("attempted_at", { ascending: false })
+      .limit(RECENT),
     supabase
       .from("vocabulary_words")
       .select("id", { count: "exact", head: true })
       .is("owner_id", null)
       .eq("status", "published")
-      .in("cefr_level", levels),
-    supabase
-      .from("user_vocabulary")
-      .select("vocabulary_words!inner (id), review_history!inner (rating, answered_correctly)")
-      .eq("user_id", user.id)
-      .is("vocabulary_words.owner_id", null)
-      .eq("vocabulary_words.status", "published")
-      .in("vocabulary_words.cefr_level", levels)
-      .order("reviewed_at", { referencedTable: "review_history", ascending: false })
-      .limit(1, { referencedTable: "review_history" }),
-    supabase
-      .from("exercises")
-      .select("skill, exercise_attempts (score)")
-      .in("skill", ["reading", "listening"])
-      .in("cefr_level", levels)
-      .eq("status", "published")
-      .order("attempted_at", { referencedTable: "exercise_attempts", ascending: false })
-      .limit(1, { referencedTable: "exercise_attempts" }),
+      .gte("cefr_level", next),
     getLessons(),
+    getRecord(),
     cannotListenHere(user.id),
-    level === "A1" ? getHeadStart(user) : 0,
-    supabase
-      .from("review_history")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("answered_correctly", true)
-      .gt("reviewed_at", failedAt ?? "infinity"),
-    supabase
-      .from("grammar_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("is_correct", true)
-      .gt("attempted_at", failedAt ?? "infinity"),
-    supabase
-      .from("exercise_attempts")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("score", 1)
-      .gt("attempted_at", failedAt ?? "infinity"),
+    getSimulated(user, false),
+    getSimulated(user, true),
   ]);
-  for (const { error } of [catalog, studied, exercises, ...rights]) {
+  for (const { error } of [reviews, attempts, words]) {
     if (error) throw new Error(`Progression illisible : ${error.message}`);
   }
 
-  // Un mot compte quand sa dernière réponse est juste, comme un exercice de grammaire.
-  const known = studiedRows
-    .parse(studied.data)
-    .filter(({ review_history: [last] }) => last.answered_correctly ?? ["good", "easy"].includes(last.rating));
-  const scope = lessons.filter(({ cefr_level }) => levels.includes(cefr_level));
-  const comprehension = exerciseRows.parse(exercises.data);
-  const understand = (skill: "reading" | "listening"): Part => {
-    const all = comprehension.filter((exercise) => exercise.skill === skill);
-    return {
-      name: skill,
-      done: all.filter(({ exercise_attempts: [last] }) => last?.score === 1).length,
-      needed: COMPREHENSION_NEEDED,
-      available: all.length,
-    };
+  const passed = (skill: JudgedSkill) => tests.flatMap((test) => testAnswers(test, skill));
+  const evidence: Evidence = {
+    vocabulary: [...vocabularyAnswers(reviewRows.parse(reviews.data)), ...simulated],
+    reading: [...simulatedComprehension],
+    listening: [...simulatedComprehension],
+    grammar: [...grammarAnswers(grammarRows.parse(attempts.data)), ...simulated],
   };
-  const grammarTotal = scope.reduce((sum, { exercises }) => sum + exercises, 0);
-  const real: Part[] = [
-    { name: "words", done: known.length, needed: wordsNeeded(next), available: catalog.count ?? 0 },
-    understand("reading"),
-    ...(isListeningSkipped ? [] : [understand("listening")]),
-    {
-      name: "grammar",
-      done: scope.reduce((sum, { correct }) => sum + correct, 0),
-      needed: grammarNeeded(grammarTotal),
-      available: grammarTotal,
-    },
-  ];
-  const parts = real.map((part) => advance(part, headStart));
-  const { percent, isRetrying } = fillBar(
-    parts,
-    failedAt ? rights.reduce((sum, { count }) => sum + (count ?? 0), 0) : null,
-  );
+  for (const skill of Object.keys(evidence) as JudgedSkill[]) {
+    evidence[skill].push(...passed(skill), ...sentenceAnswers(record.answers, skill));
+  }
+  // À qui ne peut pas écouter, l'oral n'est pas demandé.
+  const { vocabulary, reading, grammar } = evidence;
+  const reachable = [standing.level, next];
   return {
-    level,
+    level: standing.level,
     next,
-    levels,
-    parts,
-    percent,
-    headStart,
-    isRetrying,
-    /** Le contenu manque encore pour remplir la barre. */
-    isIncomplete: real.some(({ available, needed }) => available < needed),
-    lesson: scope.find(({ correct, exercises }) => correct < exercises) ?? null,
-    isFull: percent === 100,
+    ...judge(isListeningSkipped ? { vocabulary, reading, grammar } : evidence, next, failedAt),
+    /** Le contenu manque encore pour juger ce niveau. */
+    isIncomplete: (words.count ?? 0) < ENOUGH_WORDS,
+    canSimulate: canSimulate(user),
+    isSimulated: simulated.length > 0,
+    lesson:
+      lessons.find(({ cefr_level, correct, exercises }) => reachable.includes(cefr_level) && correct < exercises) ?? null,
   };
 });
 export type LevelProgress = NonNullable<Awaited<ReturnType<typeof getLevelProgress>>>;

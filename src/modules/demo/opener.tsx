@@ -8,21 +8,21 @@ import { createClient } from "@/lib/supabase/client";
 import { prepareDemo } from "./actions";
 
 /** Efface l'ancienne démonstration s'il y en a une, puis en ouvre une neuve. Un vrai compte n'est jamais modifié. */
-async function openDemo(headStart: number) {
+async function openDemo(rightBatches: number) {
   const supabase = createClient();
   const { data } = await supabase.auth.getUser();
   if (data.user?.is_anonymous) await supabase.rpc("delete_own_account");
   if (data.user) await supabase.auth.signOut({ scope: "local" });
   const { error } = await supabase.auth.signInAnonymously();
-  return !error && (await prepareDemo(Intl.DateTimeFormat().resolvedOptions().timeZone, headStart));
+  return !error && (await prepareDemo(Intl.DateTimeFormat().resolvedOptions().timeZone, rightBatches));
 }
 
-export function DemoOpener({ destination, headStart }: { destination: string; headStart: number }) {
+export function DemoOpener({ destination, rightBatches }: { destination: string; rightBatches: number }) {
   const [hasFailed, setHasFailed] = useState(false);
   const isStarted = useRef(false);
 
   const start = async () => {
-    const isReady = await openDemo(headStart).catch(() => false);
+    const isReady = await openDemo(rightBatches).catch(() => false);
     if (isReady) openFresh(destination);
     else setHasFailed(true);
   };
