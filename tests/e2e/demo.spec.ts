@@ -7,9 +7,9 @@ const go = (page: Page) => page.getByRole("button", { name: "Continuer", exact: 
 /** Répond à tout, sans chercher à avoir juste, et rend la suite des exercices rencontrés. */
 async function playLesson(page: Page, browserName: string) {
   const kinds: string[] = [];
-  for (let step = 0; step < 12; step++) {
+  for (let step = 0; step < 13; step++) {
     const progress = page.getByRole("progressbar", { name: "Avancement de la leçon" });
-    await expect(title(page)).toHaveText(/Que veut dire|Complète la phrase|Relie chaque mot|Écoute la phrase|Dis cette phrase|Écris cette phrase|Leçon terminée/);
+    await expect(title(page)).toHaveText(/Que veut dire|Complète la phrase|Relie chaque mot|Écoute la phrase|Lis la phrase|Dis cette phrase|Écris cette phrase|Leçon terminée/);
     const heading = (await title(page).textContent())!;
     if (heading.startsWith("Leçon terminée")) break;
     await expect(progress).toHaveAttribute("value", String(step));
@@ -30,6 +30,11 @@ async function playLesson(page: Page, browserName: string) {
       await expect(page.locator("main p[lang=en]")).toHaveCount(0);
       await page.locator("main .grid > button").first().click();
       await expect(page.locator("main p[lang=en]")).toBeVisible();
+      await go(page).click();
+    } else if (heading.startsWith("Lis")) {
+      kinds.push("lire");
+      await expect(page.locator("main p[lang=en]")).toBeVisible();
+      await page.locator("main .grid > button").first().click();
       await go(page).click();
     } else if (heading.startsWith("Dis")) {
       kinds.push("parler");
@@ -72,7 +77,7 @@ async function playLesson(page: Page, browserName: string) {
           if (row === 4 || (await french.nth(place).getAttribute("aria-disabled")) === "true") break;
         }
       }
-      if (step < 9) await expect(progress).toHaveAttribute("value", String(step + 1));
+      if (step < 10) await expect(progress).toHaveAttribute("value", String(step + 1));
       else await expect(title(page)).toHaveText("Leçon terminée !");
     }
   }
@@ -138,7 +143,7 @@ test("la démonstration s'ouvre sur l'accueil, puis la journée enchaîne mots e
   await page.waitForURL("/review/lesson");
 
   const first = await playLesson(page, browserName);
-  const kinds = ["deviner", "trou", "paires", "écouter", "écrire", "parler"];
+  const kinds = ["deviner", "trou", "paires", "écouter", "lire", "écrire", "parler"];
   if (browserName === "webkit") kinds.pop(); // Ce moteur peut ne pas savoir enregistrer du tout.
   expect(first).toEqual(expect.arrayContaining(kinds));
   await page.getByRole("button", { name: "Nouvelle leçon" }).click();
@@ -156,8 +161,10 @@ test("la démonstration s'ouvre sur l'accueil, puis la journée enchaîne mots e
   await expect(page.getByRole("link", { name: "Nouvelle leçon" })).toBeVisible();
   await expect(page.getByText("Il reste aussi 10 nouveaux mots.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Apprendre d'autres mots" })).toBeVisible();
-  const { review_history: answers } = await page.request.get("/api/account/export").then((response) => response.json());
+  const { review_history: answers, short_answers: sentences } = await page.request.get("/api/account/export").then((response) => response.json());
   expect(answers).toHaveLength(10);
+  // Les phrases lues et écoutées comptent pour l'estimation du niveau.
+  expect(sentences.answers.length).toBeGreaterThanOrEqual(6);
   await expectNoOverflow(page);
 
   // Le lien reprend la démonstration en cours ; « neuf » repart d'un premier jour.

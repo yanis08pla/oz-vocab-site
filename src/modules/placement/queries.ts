@@ -1,9 +1,10 @@
 import "server-only";
+import { cache } from "react";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { CEFR_LEVELS, SKILLS, type Skill } from "@/modules/dashboard/domain";
-import type { PlacementResult } from "./domain";
+import type { PlacementTest } from "./domain";
 
 const skill = z.enum(SKILLS.map(({ value }) => value) as [Skill, ...Skill[]]);
 
@@ -39,27 +40,29 @@ const assessmentRows = z.array(
   }),
 );
 
-/** Résultat du dernier test terminé, ou null. */
-export async function getLatestResults(): Promise<PlacementResult[] | null> {
+const testRows = z.array(z.object({ completed_at: z.string(), skill_assessments: assessmentRows.min(1) }));
+
+/** Tous les tests terminés, du plus ancien au plus récent. */
+export const getTests = cache(async (): Promise<PlacementTest[]> => {
   const user = await requireUser();
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("placement_tests")
-    .select("skill_assessments (skill, cefr_level, confidence, evidence)")
+    .select("completed_at, skill_assessments (skill, cefr_level, confidence, evidence)")
     .eq("user_id", user.id)
     .eq("status", "completed")
-    .order("completed_at", { ascending: false })
-    .order("skill", { referencedTable: "skill_assessments" })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`Résultat illisible : ${error.message}`);
-  if (!data) return null;
-  return assessmentRows.parse(data.skill_assessments).map((row) => ({
-    skill: row.skill,
-    level: row.cefr_level,
-    confidence: row.confidence,
-    answered: row.evidence.answered,
-    correct: row.evidence.correct,
-    missedTopics: row.evidence.missed_topics,
+    .order("completed_at")
+    .order("skill", { referencedTable: "skill_assessments" });
+  if (error) throw new Error(`Résultats illisibles : ${error.message}`);
+  return testRows.parse(data).map(({ completed_at, skill_assessments }) => ({
+    completedAt: completed_at,
+    results: skill_assessments.map((row) => ({
+      skill: row.skill,
+      level: row.cefr_level,
+      confidence: row.confidence,
+      answered: row.evidence.answered,
+      correct: row.evidence.correct,
+      missedTopics: row.evidence.missed_topics,
+    })),
   }));
-}
+});

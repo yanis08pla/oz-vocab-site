@@ -45,7 +45,7 @@ export async function getGrammarLevel() {
     .select("cefr_level")
     .eq("user_id", user.id)
     .eq("skill", "grammar")
-    .order("assessed_at", { ascending: false })
+    .order("cefr_level", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error) throw new Error(`Niveau illisible : ${error.message}`);

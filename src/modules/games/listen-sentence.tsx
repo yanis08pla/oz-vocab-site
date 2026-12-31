@@ -13,17 +13,20 @@ type ListenSentenceProps = {
   /** Traductions proposées, dont la bonne. */
   choices: string[];
   accent: Accent;
+  /** La phrase est écrite au lieu d'être à écouter. */
+  isWritten?: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   onAnswer: (isRight: boolean) => void;
-  onCannotListen: () => void;
+  onCannotListen?: () => void;
   onContinue: () => void;
 };
 
-/** Compréhension orale : la phrase ne s'écrit qu'après la réponse. */
+/** Compréhension d'une phrase, à l'oral ou à l'écrit. À l'oral, elle ne s'écrit qu'après la réponse. */
 export function ListenSentence({
   sentence,
   choices,
   accent,
+  isWritten = false,
   headingRef,
   onAnswer,
   onCannotListen,
@@ -38,7 +41,7 @@ export function ListenSentence({
   if (isRight !== null) {
     return (
       <div className="space-y-6">
-        <Verdict isRight={isRight}>{isRight ? "Bien entendu !" : "Pas encore. Voici la phrase."}</Verdict>
+        <Verdict isRight={isRight}>{isRight ? (isWritten ? "Bien compris !" : "Bien entendu !") : "Pas encore. Voici la phrase."}</Verdict>
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <p lang="en" className="font-display text-3xl leading-snug font-bold">
@@ -58,9 +61,15 @@ export function ListenSentence({
   return (
     <div className="space-y-6">
       <h1 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-muted outline-none">
-        Écoute la phrase. Que veut-elle dire ?
+        {isWritten ? "Lis la phrase." : "Écoute la phrase."} Que veut-elle dire ?
       </h1>
-      <ListenPrompt text={sentence.en} accent={accent} canSlowDown onCannotListen={onCannotListen} />
+      {isWritten ? (
+        <p lang="en" className="font-display text-3xl leading-snug font-bold">
+          {sentence.en}
+        </p>
+      ) : (
+        <ListenPrompt text={sentence.en} accent={accent} canSlowDown onCannotListen={() => onCannotListen?.()} />
+      )}
       <div className="grid gap-2">
         {choices.map((choice) => (
           <ChoiceButton key={choice} onClick={() => answer(choice === sentence.fr)}>

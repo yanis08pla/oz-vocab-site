@@ -23,10 +23,9 @@ export const UPCOMING_SECTIONS = {
   progress: {
     title: "Progrès",
     phase: 8,
-    summary: "Tes courbes, tes tests et un bilan mensuel.",
+    summary: "Tes courbes et un bilan mensuel.",
     features: [
       "L'évolution de chaque compétence",
-      "Des tests réguliers pour estimer ton niveau",
       "Tes difficultés les plus fréquentes",
     ],
   },

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { PERSONAL_TABLES } from "@/modules/profile/personal-data";
+import { getRecord } from "@/modules/weekly/queries";
 
 const PAGE_SIZE = 1000;
 
@@ -28,7 +29,9 @@ export async function GET() {
     }
   }
 
+  let short: Awaited<ReturnType<typeof getRecord>>;
   try {
+    short = await getRecord();
     for (const [table, orderBy] of Object.entries(PERSONAL_TABLES)) {
       tables[table] = await readAll(table, orderBy, table === "profiles" ? "id" : "user_id");
     }
@@ -38,7 +41,7 @@ export async function GET() {
     return NextResponse.json({ error: "L'export a échoué. Réessaie." }, { status: 500 });
   }
 
-  const body = { exported_at: new Date().toISOString(), email: user.email, ...tables };
+  const body = { exported_at: new Date().toISOString(), email: user.email, short_answers: short, ...tables };
   return new NextResponse(JSON.stringify(body, null, 2), {
     headers: {
       "content-type": "application/json; charset=utf-8",

@@ -1,9 +1,12 @@
+import type { CefrLevel } from "@/modules/dashboard/domain";
 import { findGap, type CardWord } from "@/modules/review/domain";
 import { seededRandom, shuffle } from "@/modules/play/random";
 import recordedKeys from "@/modules/vocabulary/recorded.json";
 import { recordingKey } from "@/modules/vocabulary/recording-key.mjs";
 
 export type GameWord = CardWord & {
+  /** Niveau dans le catalogue, ou null pour un mot ajouté par la personne. */
+  level: CefrLevel | null;
   isFollowed: boolean;
   /** Mot déclaré acquis ou retiré de la liste : il peut servir de mauvaise réponse, jamais de question. */
   isSetAside: boolean;
@@ -85,7 +88,7 @@ export type Sentence = GameWord["examples"][number];
 
 /** Phrases qui ont un enregistrement : les seules à servir pour l'oral. */
 const recorded = new Set(recordedKeys);
-const hasRecording = (text: string) => recorded.has(recordingKey(text));
+export const hasRecording = (text: string) => recorded.has(recordingKey(text));
 
 const firstWord = (text: string) => text.split(" ")[0].toLowerCase();
 
@@ -105,7 +108,8 @@ type SilentStep =
   | ({ kind: "guess" } & GuessRound)
   | ({ kind: "gap" } & GapRound)
   | { kind: "pairs"; board: PairBoard }
-  | { kind: "write"; word: GameWord; sentence: Sentence };
+  | { kind: "write"; word: GameWord; sentence: Sentence }
+  | { kind: "read"; word: GameWord; sentence: Sentence; choices: string[] };
 
 /** « instead » : l'exercice posé à qui ne peut pas écouter ou parler. */
 type OralStep =
@@ -125,10 +129,17 @@ export function playableStep(step: LessonStep, { canListen, canSpeak }: { canLis
 const LESSON_WORDS = 12;
 const RECENT_WORDS = 10;
 /** Un exercice par mot, dans cet ordre de priorité quand il y a peu de mots. */
-const LESSON_PLAN = ["guess", "gap", "listen", "speak", "write", "listen", "speak", "gap", "guess"] as const;
+const LESSON_PLAN = ["guess", "gap", "listen", "read", "speak", "write", "listen", "read", "speak", "gap"] as const;
 
-/** Une leçon d'exercices sur les mots déjà appris, dans un ordre au hasard. */
-export function buildLesson(words: readonly GameWord[], seed: string, canPlay = hasRecording): LessonStep[] {
+/**
+ * Une leçon d'exercices sur les mots déjà appris, dans un ordre au hasard. Une phrase à lire et une à écouter
+ * viennent du niveau « next », même jamais vues : c'est ainsi qu'on sait si la personne le comprend déjà.
+ */
+export function buildLesson(
+  words: readonly GameWord[],
+  seed: string,
+  { next = null, canPlay = hasRecording }: { next?: CefrLevel | null; canPlay?: (text: string) => boolean } = {},
+): LessonStep[] {
   const random = seededRandom(seed);
   const learned = words
     .filter(({ reviewedAt }) => reviewedAt !== null)
@@ -138,27 +149,39 @@ export function buildLesson(words: readonly GameWord[], seed: string, canPlay = 
   const pool = shuffle([...recent.slice(0, LESSON_WORDS - older.length), ...older], random);
   const sentences = words.flatMap(({ examples }) => examples);
 
+  const harder = shuffle(
+    words.filter(({ level, isSetAside }) => next !== null && level === next && !isSetAside),
+    random,
+  );
+  const understand = (kind: "listen" | "read", own: GameWord, isHarder: boolean): LessonStep => {
+    const canUse = ({ en }: Sentence) => kind === "read" || canPlay(en);
+    const place = isHarder ? harder.findIndex(({ examples }) => examples.some(canUse)) : -1;
+    const word = place < 0 ? own : harder.splice(place, 1)[0];
+    const sentence = word.examples.find(canUse);
+    if (!sentence) return gap(own);
+    const step = { word, sentence, choices: meaningChoices(sentence, sentences, random) };
+    return kind === "read" ? { kind, ...step } : { kind, ...step, instead: guess(own) };
+  };
   const guess = (word: GameWord): SilentStep => ({ kind: "guess", ...guessRound(word, words, random) });
   const gap = (word: GameWord): SilentStep => {
     const [round] = buildGaps([word], words, seed, 1);
     return round ? { kind: "gap", ...round } : guess(word);
   };
-  const build = (kind: (typeof LESSON_PLAN)[number], word: GameWord): LessonStep => {
+  const build = (kind: (typeof LESSON_PLAN)[number], word: GameWord, isRepeated: boolean): LessonStep => {
     if (kind === "guess") return guess(word);
     if (kind === "gap") return gap(word);
+    if (kind === "listen" || kind === "read") return understand(kind, word, isRepeated);
     const sentence = word.examples.find(({ en }) => kind === "write" || canPlay(en));
     if (!sentence) return gap(word);
     if (kind === "write") return { kind, word, sentence };
-    return kind === "listen"
-      ? { kind, word, sentence, choices: meaningChoices(sentence, sentences, random), instead: guess(word) }
-      : { kind, word, sentence, instead: gap(word) };
+    return { kind, word, sentence, instead: gap(word) };
   };
 
   // Un seul mot suffit pour deux exercices ; au-delà, chaque mot ne sert qu'une fois hors des paires.
   const plan = pool.length === 0 ? [] : LESSON_PLAN.slice(0, Math.max(2, pool.length));
   return shuffle<LessonStep>(
     [
-      ...plan.map((kind, place) => build(kind, pool[place % pool.length])),
+      ...plan.map((kind, place) => build(kind, pool[place % pool.length], plan.indexOf(kind) < place)),
       ...buildPairs(pool, seed, 1).map((board) => ({ kind: "pairs" as const, board })),
     ],
     random,

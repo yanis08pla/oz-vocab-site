@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { parseLimits, type Limits } from "./domain";
+import { LISTENING_COOKIE, parseLimits, type Limits } from "./domain";
 
 const listeners = new Set<() => void>();
 // Gardé sur l'appareil : on peut manquer de son sur l'ordinateur et pas sur le téléphone.
@@ -36,6 +36,7 @@ export function useLimits(user: string) {
     } catch {
       setUnsaved(next);
     }
+    document.cookie = `${LISTENING_COOKIE}=${user}; path=/; samesite=lax; max-age=${next.cannotListen ? 31_536_000 : 0}`;
     listeners.forEach((notify) => notify());
   };
   return { limits, change };

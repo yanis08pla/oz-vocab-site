@@ -13,18 +13,24 @@ import { SkillScale } from "@/modules/dashboard/skill-scale";
 import { EditGoalsLink, TodayGoals } from "@/modules/dashboard/today-goals";
 import { WeekChart } from "@/modules/dashboard/week-chart";
 import { getGoals } from "@/modules/goals/queries";
+import { formatPercent } from "@/modules/level/domain";
+import { getLevelProgress } from "@/modules/level/queries";
 import { getAccount } from "@/modules/profile/queries";
+import { getWeeklyState } from "@/modules/weekly/queries";
+import { WeeklyCard } from "@/modules/weekly/weekly-card";
 import { getKnownWords } from "@/modules/vocabulary/queries";
 
 export const metadata: Metadata = { title: "Accueil" };
 
 export default async function DashboardPage() {
-  const [account, targets, { stats, levels, activity }, badges, known] = await Promise.all([
+  const [account, targets, { stats, levels, activity }, badges, known, progress, weekly] = await Promise.all([
     getAccount(),
     getGoals(),
     getDashboard(),
     getBadges(),
     getKnownWords(),
+    getLevelProgress(),
+    getWeeklyState(),
   ]);
   const goals = goalProgress(targets, activity.find((entry) => entry.day === stats.today));
   const level = overallLevel(levels);
@@ -58,6 +64,11 @@ export default async function DashboardPage() {
         </p>
       </header>
       <NewBadges user={account.id} badges={badges} />
+      {progress && (
+        <div className="mb-6 empty:hidden">
+          <WeeklyCard state={weekly} />
+        </div>
+      )}
       <ChallengeCard user={account.id} today={stats.today} />
       <div className="grid gap-6 lg:grid-cols-2">
         <Panel title="Aujourd'hui">
@@ -111,6 +122,16 @@ export default async function DashboardPage() {
           className="lg:col-span-2"
         >
           <SkillScale levels={levels} />
+          {progress?.next && (
+            <p className="mt-6">
+              {progress.isFull
+                ? `D'après tes réponses, tu as le niveau ${progress.next} : c'est le moment de passer le test.`
+                : `Ta barre vers ${progress.next} est à ${formatPercent(progress.percent)}.`}{" "}
+              <Link href="/progress" className="font-semibold text-primary underline underline-offset-4 hover:text-primary-hover">
+                {progress.isFull ? "Passer le test" : "Voir ma progression"}
+              </Link>
+            </p>
+          )}
           <Link
             href={isTested ? "/placement/result" : "/placement"}
             className={buttonClass(isTested ? "secondary" : "primary", "mt-6")}

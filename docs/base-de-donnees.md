@@ -76,6 +76,25 @@ vrais élèves. La correction se fait dans la base : le navigateur ne reçoit ja
 - **Réglages** : table `private.review_settings`, modifiable sans toucher au code.
 - **Doublons** : chaque réponse porte un identifiant créé par l'appareil, qui ne compte qu'une fois.
 
+## Barre de niveau
+
+Estimation continue, calculée à chaque lecture (`src/modules/level/estimate.ts`), sans nombre d'exercices à atteindre.
+
+- **Méthode** : pour chaque niveau possible, probabilité d'obtenir les réponses enregistrées (même modèle que le test de
+  niveau). Une question difficile pèse plus, une réponse au hasard est prévue, une réponse ancienne s'efface peu à peu.
+  La barre suit une borne prudente : une compétence est pleine quand il y a 9 chances sur 10 que le niveau soit atteint.
+- **Compétences** : vocabulaire, compréhension écrite et orale, grammaire. Le test s'ouvre quand toutes ont le niveau.
+  L'écoute n'est pas demandée si l'appareil porte le réglage « Je ne peux pas écouter ».
+- **Sources** : `review_history`, `grammar_attempts`, bilans des tests de niveau, phrases lues ou écoutées dans les leçons,
+  petit test du week-end. Poids et seuils sont notre choix, vérifiés sur des élèves simulés, pas une norme.
+- **Test raté** : le niveau est gardé, les erreurs font baisser la barre, et il faut 15 nouvelles réponses avant de le
+  revoir. Le niveau affiché est le plus haut jamais atteint. Ces règles sont tenues par l'application, pas par la base.
+- **Petit test du week-end** (`src/modules/weekly`) : samedi et dimanche à l'heure du compte, une fois, facultatif.
+  12 questions, dont une part du niveau suivant qui grandit avec la barre. Il ne change pas le niveau à lui seul.
+- **Rangement** : les 48 dernières réponses aux phrases et la date du dernier petit test sont dans les métadonnées du
+  compte (`user_metadata.oz_pratique`), modifiables par la personne pour elle seule. À déplacer dans une table plus tard.
+- **Limite** : la compréhension n'est mesurée que sur des phrases courtes ; `exercises` est vide.
+
 ## Grammaire
 
 - Une série compte 10 exercices au plus : ceux qui ne sont pas encore réussis d'abord, du plus facile

@@ -8,6 +8,7 @@ import { NewBadges } from "@/modules/badges/new-badges";
 import { getBadges } from "@/modules/badges/queries";
 import { FinishParty } from "@/modules/play/finish";
 import { MimosaBranch } from "@/modules/play/mimosa-branch";
+import { getLevelProgress } from "@/modules/level/queries";
 import { getAccount } from "@/modules/profile/queries";
 import { describeReviewDate, describeTime, needsFirstLesson } from "@/modules/review/domain";
 import { getNextReview, getReviewOverview, getSummary } from "@/modules/review/queries";
@@ -17,12 +18,13 @@ export const metadata: Metadata = { title: "Bilan de la session" };
 
 export default async function ReviewSummaryPage({ params }: PageProps<"/review/[id]">) {
   const { id } = await params;
-  const [summary, overview, next, account, badges] = await Promise.all([
+  const [summary, overview, next, account, badges, progress] = await Promise.all([
     getSummary(id),
     getReviewOverview(),
     getNextReview(),
     getAccount(),
     getBadges(),
+    getLevelProgress(),
   ]);
   if (!summary) redirect("/review");
   const canContinue = overview.due + overview.new + overview.open_remaining > 0;
@@ -39,6 +41,13 @@ export default async function ReviewSummaryPage({ params }: PageProps<"/review/[
       <FinishParty session={id} />
       <NewBadges user={account.id} badges={badges} />
       <div className="space-y-6">
+        {progress?.next && progress.isFull && (
+          <Panel title={`Tu as le niveau ${progress.next} !`} description={"Tes réponses le montrent. Passe le test pour le confirmer."}>
+            <Link href="/progress" className={buttonClass("primary", "min-h-14 px-8 text-lg")}>
+              Voir le test {progress.next}
+            </Link>
+          </Panel>
+        )}
         {summary.checked > 0 && (
           <div className="rounded-2xl bg-primary-soft p-5 sm:p-6">
             <p className="font-display text-2xl font-bold">{praise(summary.correct, summary.checked)}</p>
